@@ -2,7 +2,9 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1b2d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>每日待办与已做清单</title>
   <style>
     :root {
@@ -23,16 +25,20 @@
       --primary-hover: #7dd3fc;
       --primary-ink: #082038;
       --accent: #7dd3fc;
+      --success: #34d399;
+      --warning: #fbbf24;
       --danger: #f87171;
       --danger-soft: rgba(248, 113, 113, 0.14);
       --radius-lg: 10px;
       --radius-md: 7px;
       --radius-sm: 6px;
+      --mobile-tabbar-h: 62px;
       --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
     }
 
     * {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
@@ -51,6 +57,10 @@
     html::-webkit-scrollbar,
     body::-webkit-scrollbar {
       display: none;
+    }
+
+    button, input, select, textarea, label {
+      touch-action: manipulation;
     }
 
     /* Desktop 1/7 : 4/7 : 2/7 Deep-Blue shell */
@@ -568,6 +578,74 @@
       gap: 10px;
     }
 
+    /* Cloud Sync Gear Icon Button (visible on Desktop & Mobile) */
+    .btn-sync-gear {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--sidebar-bg);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn-sync-gear:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+      border-color: var(--accent);
+    }
+
+    .btn-sync-gear:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sync-gear-svg {
+      width: 17px;
+      height: 17px;
+      display: block;
+      transition: transform 0.6s ease;
+    }
+
+    .btn-sync-gear[data-sync-state="syncing"] .sync-gear-svg {
+      animation: gear-spin 1.2s linear infinite;
+      color: var(--accent);
+    }
+
+    @keyframes gear-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .sync-status-dot {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      box-shadow: 0 0 0 1.5px var(--sidebar-bg);
+    }
+
+    .btn-sync-gear[data-sync-state="synced"] .sync-status-dot {
+      background: var(--success);
+    }
+
+    .btn-sync-gear[data-sync-state="syncing"] .sync-status-dot {
+      background: var(--primary);
+    }
+
+    .btn-sync-gear[data-sync-state="error"] .sync-status-dot {
+      background: var(--danger);
+    }
+
     .btn-plus-icon {
       width: 34px;
       height: 34px;
@@ -669,11 +747,11 @@
       flex-shrink: 0;
     }
 
-    /* ================= Task Creation Modal ================= */
+    /* ================= Modals (Task Creation & Cloud Sync Settings) ================= */
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(5, 12, 24, 0.68);
+      background: rgba(5, 12, 24, 0.72);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -688,6 +766,8 @@
     .modal-dialog {
       width: 100%;
       max-width: 460px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border-strong);
       border-radius: 12px;
@@ -696,6 +776,11 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
+      scrollbar-width: none;
+    }
+
+    .modal-dialog::-webkit-scrollbar {
+      display: none;
     }
 
     .modal-header {
@@ -722,8 +807,8 @@
       background: transparent;
       border: none;
       border-radius: 5px;
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -753,6 +838,10 @@
       min-width: 0;
     }
 
+    .modal-field[hidden] {
+      display: none;
+    }
+
     .modal-row-2col {
       display: grid;
       grid-template-columns: 1fr;
@@ -769,6 +858,13 @@
       font-size: 12px;
       font-weight: 600;
       color: var(--ink-secondary);
+    }
+
+    .modal-hint {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.45;
     }
 
     .modal-select-wrap {
@@ -847,6 +943,28 @@
       display: none;
     }
 
+    .sync-status-banner {
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: #101e33;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .sync-status-banner[data-tone="success"] {
+      border-color: rgba(52, 211, 153, 0.4);
+      color: var(--success);
+    }
+
+    .sync-status-banner[data-tone="error"] {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: var(--danger);
+    }
+
     .modal-footer {
       display: flex;
       flex-wrap: wrap;
@@ -856,7 +974,18 @@
       border-top: 1px solid var(--border);
     }
 
-    /* Continuous Multi-Day Stream Sections (matching reference layout) */
+    .modal-footer-split {
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-footer-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Continuous Multi-Day Stream Sections */
     .lists-stack {
       display: flex;
       flex-direction: column;
@@ -1157,6 +1286,17 @@
       margin-bottom: 16px;
     }
 
+    .cal-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Mobile-only sync shortcut inside Calendar Tab */
+    .mobile-cal-sync-btn {
+      display: none;
+    }
+
     .cal-month-label {
       font-size: 15px;
       font-weight: 700;
@@ -1303,9 +1443,231 @@
       position: relative;
       box-shadow: 0 0 0 0.75px var(--bg);
     }
+
+    /* =====================================================================
+     * 手机端差异化布局与底部双标签页（Bottom Tab Bar）样式（< 900px 生效）
+     * - 电脑端（>= 900px）隐藏手机端底部导航栏与日历单日筛选面板，保持左中右三栏
+     * - 手机端（< 900px）转换为底部双 Tab：【待办流】与【日历视图】，并放大触控防误触区域
+     * ===================================================================== */
+    .mobile-tab-bar,
+    .mobile-cal-day-panel {
+      display: none;
+    }
+
+    @media (max-width: 899px) {
+      .app-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        padding-bottom: calc(var(--mobile-tabbar-h) + env(safe-area-inset-bottom, 0px));
+      }
+
+      /* 手机端隐藏桌面端左侧十五日竖条（由 Tab 2【日历视图】承担按日查看） */
+      .strip-days-wrap {
+        display: none;
+      }
+
+      /* Tab 1【待办流】激活时：展示顶部分类栏 + 待办流，隐藏日历视图 */
+      body[data-mobile-tab="stream"] .left-strip {
+        display: flex;
+      }
+
+      body[data-mobile-tab="stream"] .center-workspace {
+        display: flex;
+        padding: 20px 16px 32px;
+        gap: 18px;
+      }
+
+      body[data-mobile-tab="stream"] .right-sidebar {
+        display: none;
+      }
+
+      /* Tab 2【日历视图】激活时：隐藏分类栏与多日流，专门展示月度日历 + 当天筛选待办 */
+      body[data-mobile-tab="calendar"] .left-strip,
+      body[data-mobile-tab="calendar"] .center-workspace {
+        display: none;
+      }
+
+      body[data-mobile-tab="calendar"] .right-sidebar {
+        display: flex;
+        border-top: none;
+        padding: 20px 16px 32px;
+        gap: 24px;
+      }
+
+      .mobile-cal-sync-btn {
+        display: inline-flex;
+      }
+
+      /* 手机端日历下方：点击某天筛选展示当天的待办任务面板 */
+      .mobile-cal-day-panel {
+        display: flex;
+        flex-direction: column;
+        padding-top: 6px;
+      }
+
+      .mobile-day-empty {
+        margin: 0;
+        padding: 14px 4px 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* 手机端单手触控与防误触尺寸优化 */
+      .strip-categories {
+        padding: 12px 14px;
+        max-height: 210px;
+      }
+
+      .btn-ghost-xs {
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+
+      .category-item {
+        min-height: 40px;
+        padding: 6px 8px 6px 4px;
+        gap: 8px;
+      }
+
+      .cat-dots-btn {
+        width: 28px;
+        height: 32px;
+      }
+
+      .color-swatch-wrap {
+        width: 16px;
+        height: 16px;
+      }
+
+      .category-name-btn {
+        font-size: 14px;
+      }
+
+      .workspace-title {
+        font-size: 21px;
+      }
+
+      .btn-sync-gear,
+      .btn-plus-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+      }
+
+      .item-row {
+        padding: 14px 4px;
+        gap: 14px;
+      }
+
+      .item-check-label {
+        gap: 13px;
+      }
+
+      .item-checkbox {
+        width: 22px;
+        height: 22px;
+        margin-top: 1px;
+      }
+
+      .item-checkbox::before {
+        width: 9px;
+        height: 5px;
+      }
+
+      .item-text {
+        font-size: 15px;
+      }
+
+      .delete-btn {
+        min-height: 36px;
+        padding: 6px 12px;
+        font-size: 13px;
+        margin-left: 4px;
+      }
+
+      .day-add-btn {
+        min-height: 44px;
+        padding: 10px 4px;
+        font-size: 14px;
+      }
+
+      .cal-nav-btn {
+        width: 36px;
+        height: 34px;
+        font-size: 16px;
+      }
+
+      .cal-day-btn {
+        min-height: 48px;
+        padding: 6px 2px 5px;
+      }
+
+      .cal-day-num {
+        font-size: 13px;
+        min-width: 26px;
+        height: 24px;
+      }
+
+      /* 防止移动端输入聚焦时浏览器自动缩放页面 */
+      .task-input,
+      .modal-select,
+      .modal-textarea,
+      .custom-cat-input {
+        font-size: 16px;
+      }
+
+      /* 底部固定双标签导航栏（Bottom Tab Bar） */
+      .mobile-tab-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(var(--mobile-tabbar-h) + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: rgba(20, 36, 59, 0.96);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-top: 1px solid var(--border-strong);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        z-index: 85;
+      }
+
+      .mobile-tab-btn {
+        font: inherit;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        transition: color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .mobile-tab-btn:active {
+        background: rgba(125, 211, 252, 0.08);
+      }
+
+      .mobile-tab-btn.is-active {
+        color: var(--primary);
+      }
+
+      .mobile-tab-icon {
+        width: 20px;
+        height: 20px;
+        display: block;
+      }
+    }
   </style>
-</head>
-<body>
+<style data-link-removed-style>a[data-link-removed],a[href*="zPythonSafez"]:not([onclick]){pointer-events:none!important;cursor:default!important;opacity:.6}</style></head>
+<body data-mobile-tab="stream">
   <div class="app-shell">
     <!-- Left 1/7 Vertical Strip -->
     <aside class="left-strip" aria-label="分类与十五日导航">
@@ -1345,6 +1707,13 @@
         <h1 id="workspaceDateTitle" class="workspace-title"></h1>
         <div class="header-actions">
           <button type="button" id="jumpTodayBtn" class="btn btn-secondary btn-today-jump" hidden>回到今日</button>
+          <button type="button" id="openSyncModalBtn" class="btn-sync-gear" data-sync-state="local" aria-label="云同步设置" title="云同步设置">
+            <svg class="sync-gear-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="sync-status-dot" aria-hidden="true"></span>
+          </button>
           <button type="button" id="openComposerBtn" class="btn-plus-icon" aria-label="新增事项" title="新增事项">+</button>
         </div>
       </header>
@@ -1352,14 +1721,23 @@
       <div id="daysStream" class="lists-stack"></div>
     </main>
 
-    <!-- Right 2/7: Monthly Calendar with Colored Dots -->
+    <!-- Right 2/7: Monthly Calendar with Colored Dots (+ Mobile Day Filter Panel) -->
     <aside class="right-sidebar" aria-label="月度日历">
       <section class="calendar-card" aria-labelledby="calMonthLabel">
         <div class="cal-header">
           <span id="calMonthLabel" class="cal-month-label"></span>
-          <div class="cal-nav-group">
-            <button type="button" id="prevMonthBtn" class="cal-nav-btn" aria-label="上个月">‹</button>
-            <button type="button" id="nextMonthBtn" class="cal-nav-btn" aria-label="下个月">›</button>
+          <div class="cal-header-right">
+            <button type="button" id="mobileCalSyncBtn" class="btn-sync-gear mobile-cal-sync-btn" data-sync-state="local" aria-label="云同步设置" title="云同步设置">
+              <svg class="sync-gear-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+              <span class="sync-status-dot" aria-hidden="true"></span>
+            </button>
+            <div class="cal-nav-group">
+              <button type="button" id="prevMonthBtn" class="cal-nav-btn" aria-label="上个月">‹</button>
+              <button type="button" id="nextMonthBtn" class="cal-nav-btn" aria-label="下个月">›</button>
+            </div>
           </div>
         </div>
         <div class="cal-weekdays" aria-hidden="true">
@@ -1367,8 +1745,35 @@
         </div>
         <div id="calGrid" class="cal-grid"></div>
       </section>
+
+      <!-- 手机端 Tab 2【日历视图】专属：点击日历某天后展示当天的待办任务 -->
+      <section id="mobileCalDayPanel" class="mobile-cal-day-panel" aria-live="polite"></section>
     </aside>
   </div>
+
+  <!-- 手机端底部固定双标签导航栏（Bottom Tab Bar） -->
+  <nav id="mobileTabBar" class="mobile-tab-bar" role="tablist" aria-label="手机端页面切换">
+    <button type="button" id="mobileTabStreamBtn" class="mobile-tab-btn is-active" role="tab" aria-selected="true" data-tab="stream">
+      <svg class="mobile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="9" y1="6" x2="20" y2="6"></line>
+        <line x1="9" y1="12" x2="20" y2="12"></line>
+        <line x1="9" y1="18" x2="20" y2="18"></line>
+        <circle cx="4.5" cy="6" r="1.5"></circle>
+        <circle cx="4.5" cy="12" r="1.5"></circle>
+        <circle cx="4.5" cy="18" r="1.5"></circle>
+      </svg>
+      <span>待办流</span>
+    </button>
+    <button type="button" id="mobileTabCalBtn" class="mobile-tab-btn" role="tab" aria-selected="false" data-tab="calendar">
+      <svg class="mobile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+      <span>日历视图</span>
+    </button>
+  </nav>
 
   <!-- Category 3-Dots Action Menu -->
   <div id="catActionMenu" class="cat-action-menu" role="menu" hidden>
@@ -1438,10 +1843,93 @@
     </div>
   </div>
 
+  <!-- Cloud Sync Settings Modal -->
+  <div id="syncModalOverlay" class="modal-overlay" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+      <div class="modal-header">
+        <h2 id="syncModalTitle" class="modal-title">云同步设置</h2>
+        <button type="button" id="closeSyncModalBtn" class="modal-close-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field">
+          <label for="syncModeSelect" class="modal-label">存储与同步方式</label>
+          <div class="modal-select-wrap">
+            <select id="syncModeSelect" class="modal-select">
+              <option value="none">仅本地存储（localStorage，不联网）</option>
+              <option value="gist">GitHub Gist（个人私有 Gist，推荐）</option>
+              <option value="rest">REST API JSON（Cloudflare KV / JSONBin 等）</option>
+              <option value="webdav">WebDAV（支持 CORS 的私有云盘文件）</option>
+            </select>
+          </div>
+          <p class="modal-hint">密钥仅保存在你当前设备的本地浏览器中，直接与所填云端地址加密通信。</p>
+        </div>
+
+        <!-- GitHub Gist Fields -->
+        <div id="syncGistFields" class="modal-field" hidden>
+          <label for="gistTokenInput" class="modal-label">GitHub Personal Access Token（需勾选 gist 权限）</label>
+          <input type="password" id="gistTokenInput" class="task-input" placeholder="ghp_... 或 github_pat_..." autocomplete="off">
+          <label for="gistIdInput" class="modal-label" style="margin-top:6px;">Gist ID（首次留空保存将自动创建私有 Gist）</label>
+          <input type="text" id="gistIdInput" class="task-input" placeholder="如：a1b2c3d4e5f6...（在另一台设备填入同一 ID）" autocomplete="off">
+        </div>
+
+        <!-- REST API JSON Fields -->
+        <div id="syncRestFields" class="modal-field" hidden>
+          <label for="restUrlInput" class="modal-label">JSON 接口完整 URL（GET 拉取 / PUT 或 POST 上传）</label>
+          <input type="url" id="restUrlInput" class="task-input" placeholder="about:invalid#zPythonSafez 或自定义接口" autocomplete="off">
+          <div class="modal-row-2col" style="margin-top:6px;">
+            <div class="modal-field">
+              <label for="restHeaderNameInput" class="modal-label">鉴权 Header 名称（选填）</label>
+              <input type="text" id="restHeaderNameInput" class="task-input" placeholder="如 Authorization 或 X-Master-Key" autocomplete="off">
+            </div>
+            <div class="modal-field">
+              <label for="restMethodSelect" class="modal-label">上传请求方法</label>
+              <div class="modal-select-wrap">
+                <select id="restMethodSelect" class="modal-select">
+                  <option value="PUT">PUT</option>
+                  <option value="POST">POST</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <label for="restTokenInput" class="modal-label" style="margin-top:6px;">鉴权密钥 / Token 值（选填）</label>
+          <input type="password" id="restTokenInput" class="task-input" placeholder="如 Bearer xxx 或密钥文本" autocomplete="off">
+        </div>
+
+        <!-- WebDAV Fields -->
+        <div id="syncWebdavFields" class="modal-field" hidden>
+          <label for="webdavUrlInput" class="modal-label">WebDAV JSON 文件完整地址</label>
+          <input type="url" id="webdavUrlInput" class="task-input" placeholder="about:invalid#zPythonSafez" autocomplete="off">
+          <div class="modal-row-2col" style="margin-top:6px;">
+            <div class="modal-field">
+              <label for="webdavUserInput" class="modal-label">用户名</label>
+              <input type="text" id="webdavUserInput" class="task-input" placeholder="WebDAV 用户名" autocomplete="off">
+            </div>
+            <div class="modal-field">
+              <label for="webdavPassInput" class="modal-label">密码 / 应用密码</label>
+              <input type="password" id="webdavPassInput" class="task-input" placeholder="WebDAV 密码" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <p id="syncModalStatus" class="sync-status-banner">当前状态：仅使用浏览器本地存储（localStorage）。</p>
+      </div>
+      <div class="modal-footer modal-footer-split">
+        <button type="button" id="syncNowBtn" class="btn btn-secondary">立即同步</button>
+        <div class="modal-footer-right">
+          <button type="button" id="cancelSyncModalBtn" class="btn btn-secondary">取消</button>
+          <button type="button" id="saveSyncConfigBtn" class="btn btn-primary">保存配置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const ITEMS_STORAGE_KEY = 'daily_todo_done_records_v1';
       const CATS_STORAGE_KEY = 'daily_todo_categories_v1';
+      const META_STORAGE_KEY = 'daily_todo_sync_meta_v1';
+      const SYNC_CFG_STORAGE_KEY = 'daily_todo_cloud_sync_cfg_v1';
+      const GIST_FILENAME = 'todo_sync_data.json';
 
       const DEFAULT_CATEGORIES = [
         { id: 'urgent', name: '紧急', color: '#ef4444', builtin: true },
@@ -1451,6 +1939,24 @@
 
       let memoryStore = {};
       let categories = DEFAULT_CATEGORIES.map(function (c) { return Object.assign({}, c); });
+      // 记录删除墓碑（deletedIds）与分类修改时间戳，用于多端无冲突智能合并
+      let syncMeta = {
+        categoriesUpdatedAt: 0,
+        deletedIds: {},
+        lastSyncedAt: 0
+      };
+      let syncConfig = {
+        mode: 'none',
+        gistToken: '',
+        gistId: '',
+        restUrl: '',
+        restHeaderName: 'Authorization',
+        restMethod: 'PUT',
+        restToken: '',
+        webdavUrl: '',
+        webdavUser: '',
+        webdavPass: ''
+      };
 
       function loadState() {
         try {
@@ -1461,9 +1967,7 @@
               categories = parsedCats;
             }
           }
-        } catch (_) {
-          // Fallback to default categories
-        }
+        } catch (_) {}
 
         try {
           const rawItems = window.localStorage.getItem(ITEMS_STORAGE_KEY);
@@ -1473,9 +1977,30 @@
               memoryStore = parsedItems;
             }
           }
-        } catch (_) {
-          // Keep in-memory state if localStorage is restricted
-        }
+        } catch (_) {}
+
+        try {
+          const rawMeta = window.localStorage.getItem(META_STORAGE_KEY);
+          if (rawMeta) {
+            const parsedMeta = JSON.parse(rawMeta);
+            if (parsedMeta && typeof parsedMeta === 'object') {
+              syncMeta = Object.assign({ categoriesUpdatedAt: 0, deletedIds: {}, lastSyncedAt: 0 }, parsedMeta);
+              if (!syncMeta.deletedIds || typeof syncMeta.deletedIds !== 'object') {
+                syncMeta.deletedIds = {};
+              }
+            }
+          }
+        } catch (_) {}
+
+        try {
+          const rawCfg = window.localStorage.getItem(SYNC_CFG_STORAGE_KEY);
+          if (rawCfg) {
+            const parsedCfg = JSON.parse(rawCfg);
+            if (parsedCfg && typeof parsedCfg === 'object') {
+              syncConfig = Object.assign(syncConfig, parsedCfg);
+            }
+          }
+        } catch (_) {}
       }
 
       function saveItems() {
@@ -1487,6 +2012,18 @@
       function saveCategories() {
         try {
           window.localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(categories));
+        } catch (_) {}
+      }
+
+      function saveSyncMeta() {
+        try {
+          window.localStorage.setItem(META_STORAGE_KEY, JSON.stringify(syncMeta));
+        } catch (_) {}
+      }
+
+      function saveSyncConfigToStorage() {
+        try {
+          window.localStorage.setItem(SYNC_CFG_STORAGE_KEY, JSON.stringify(syncConfig));
         } catch (_) {}
       }
 
@@ -1569,6 +2106,8 @@
       const centerWorkspaceEl = document.querySelector('.center-workspace');
       const workspaceDateTitle = document.getElementById('workspaceDateTitle');
       const jumpTodayBtn = document.getElementById('jumpTodayBtn');
+      const openSyncModalBtn = document.getElementById('openSyncModalBtn');
+      const mobileCalSyncBtn = document.getElementById('mobileCalSyncBtn');
       const openComposerBtn = document.getElementById('openComposerBtn');
 
       const taskModalOverlay = document.getElementById('taskModalOverlay');
@@ -1589,6 +2128,30 @@
       const prevMonthBtn = document.getElementById('prevMonthBtn');
       const nextMonthBtn = document.getElementById('nextMonthBtn');
       const calGrid = document.getElementById('calGrid');
+      const mobileCalDayPanel = document.getElementById('mobileCalDayPanel');
+
+      const mobileTabStreamBtn = document.getElementById('mobileTabStreamBtn');
+      const mobileTabCalBtn = document.getElementById('mobileTabCalBtn');
+
+      const syncModalOverlay = document.getElementById('syncModalOverlay');
+      const closeSyncModalBtn = document.getElementById('closeSyncModalBtn');
+      const cancelSyncModalBtn = document.getElementById('cancelSyncModalBtn');
+      const syncModeSelect = document.getElementById('syncModeSelect');
+      const syncGistFields = document.getElementById('syncGistFields');
+      const gistTokenInput = document.getElementById('gistTokenInput');
+      const gistIdInput = document.getElementById('gistIdInput');
+      const syncRestFields = document.getElementById('syncRestFields');
+      const restUrlInput = document.getElementById('restUrlInput');
+      const restHeaderNameInput = document.getElementById('restHeaderNameInput');
+      const restMethodSelect = document.getElementById('restMethodSelect');
+      const restTokenInput = document.getElementById('restTokenInput');
+      const syncWebdavFields = document.getElementById('syncWebdavFields');
+      const webdavUrlInput = document.getElementById('webdavUrlInput');
+      const webdavUserInput = document.getElementById('webdavUserInput');
+      const webdavPassInput = document.getElementById('webdavPassInput');
+      const syncModalStatus = document.getElementById('syncModalStatus');
+      const syncNowBtn = document.getElementById('syncNowBtn');
+      const saveSyncConfigBtn = document.getElementById('saveSyncConfigBtn');
 
       loadState();
 
@@ -1602,6 +2165,455 @@
 
       newCatSwatchWrap.style.backgroundColor = newCatColorInput.value;
 
+      /* ===================================================================
+       * 手机端 Tab 切换逻辑（< 900px 底部固定双标签导航：【待办流】/【日历视图】）
+       * - 通过设置 body[data-mobile-tab="stream" | "calendar"] 配合 CSS Media Queries
+       *   在手机端无卡顿切换视图；桌面端（>= 900px）自动保持左中右三栏并排展示。
+       * - 在手机端【日历视图】中点击任意日期，会在日历正下方实时筛选展示该日待办任务。
+       * =================================================================== */
+      let activeMobileTab = 'stream';
+
+      function switchMobileTab(tabName) {
+        if (tabName !== 'stream' && tabName !== 'calendar') return;
+        activeMobileTab = tabName;
+        document.body.setAttribute('data-mobile-tab', tabName);
+        const isStream = tabName === 'stream';
+        mobileTabStreamBtn.classList.toggle('is-active', isStream);
+        mobileTabStreamBtn.setAttribute('aria-selected', isStream ? 'true' : 'false');
+        mobileTabCalBtn.classList.toggle('is-active', !isStream);
+        mobileTabCalBtn.setAttribute('aria-selected', !isStream ? 'true' : 'false');
+        closeCatActionMenu();
+        window.scrollTo(0, 0);
+      }
+
+      mobileTabStreamBtn.addEventListener('click', function () {
+        switchMobileTab('stream');
+      });
+
+      mobileTabCalBtn.addEventListener('click', function () {
+        switchMobileTab('calendar');
+        renderMobileCalendarDayTasks();
+      });
+
+      /* ===================================================================
+       * 云同步接口对接与多端无冲突合并逻辑（GitHub Gist / REST API JSON / WebDAV）
+       * - 未配置云同步时自动退化为纯 localStorage 本地存储，零网络请求。
+       * - 配置后：启动与切回前台时自动拉取（Pull）云端数据并按时间戳 + 删除墓碑与本地合并；
+       *   每次新增、勾选、删除或调整分类后自动防抖异步上传（Push）最新数据到云端。
+       * =================================================================== */
+      let pushDebounceTimer = 0;
+      let isSyncingNow = false;
+
+      function isCloudConfigured(cfg) {
+        if (!cfg || cfg.mode === 'none') return false;
+        if (cfg.mode === 'gist') return Boolean(cfg.gistToken.trim());
+        if (cfg.mode === 'rest') return Boolean(cfg.restUrl.trim());
+        if (cfg.mode === 'webdav') return Boolean(cfg.webdavUrl.trim());
+        return false;
+      }
+
+      function setSyncUIState(state, message, tone) {
+        openSyncModalBtn.setAttribute('data-sync-state', state);
+        mobileCalSyncBtn.setAttribute('data-sync-state', state);
+        if (message) {
+          openSyncModalBtn.title = '云同步设置（' + message + '）';
+          mobileCalSyncBtn.title = '云同步设置（' + message + '）';
+          syncModalStatus.textContent = message;
+          if (tone) {
+            syncModalStatus.setAttribute('data-tone', tone);
+          } else {
+            syncModalStatus.removeAttribute('data-tone');
+          }
+        }
+      }
+
+      function buildLocalSyncPayload() {
+        // 清理空日期数组，保持云端 JSON 紧凑干净
+        const cleanItems = {};
+        Object.keys(memoryStore).forEach(function (dKey) {
+          if (Array.isArray(memoryStore[dKey]) && memoryStore[dKey].length > 0) {
+            cleanItems[dKey] = memoryStore[dKey];
+          }
+        });
+        return {
+          version: 1,
+          updatedAt: Date.now(),
+          categoriesUpdatedAt: syncMeta.categoriesUpdatedAt || 0,
+          categories: categories,
+          items: cleanItems,
+          deletedIds: syncMeta.deletedIds || {}
+        };
+      }
+
+      // 将云端数据与本地数据按条目级 updatedAt 与 deletedIds 墓碑双向合并，避免多端互相覆盖
+      function mergeRemotePayloadWithLocal(remote) {
+        if (!remote || typeof remote !== 'object') return false;
+        let localNeedsPushAfterMerge = false;
+
+        // 1. 合并删除墓碑记录
+        const mergedDeleted = Object.assign({}, syncMeta.deletedIds || {});
+        if (remote.deletedIds && typeof remote.deletedIds === 'object') {
+          Object.keys(remote.deletedIds).forEach(function (id) {
+            const rTime = Number(remote.deletedIds[id]) || 0;
+            const lTime = Number(mergedDeleted[id]) || 0;
+            if (rTime > lTime) {
+              mergedDeleted[id] = rTime;
+            } else if (lTime > rTime) {
+              localNeedsPushAfterMerge = true;
+            }
+          });
+        }
+        Object.keys(mergedDeleted).forEach(function (id) {
+          if (!remote.deletedIds || !remote.deletedIds[id]) {
+            localNeedsPushAfterMerge = true;
+          }
+        });
+        syncMeta.deletedIds = mergedDeleted;
+
+        // 2. 合并待办类型与排序
+        const rCatTime = Number(remote.categoriesUpdatedAt) || 0;
+        const lCatTime = Number(syncMeta.categoriesUpdatedAt) || 0;
+        if (Array.isArray(remote.categories) && remote.categories.length > 0) {
+          const primaryCats = rCatTime >= lCatTime ? remote.categories : categories;
+          const secondaryCats = rCatTime >= lCatTime ? categories : remote.categories;
+          const mergedCats = [];
+          const seenCat = {};
+
+          primaryCats.forEach(function (c) {
+            if (c && c.id && !mergedDeleted[c.id] && !seenCat[c.id]) {
+              seenCat[c.id] = true;
+              mergedCats.push(Object.assign({}, c));
+            }
+          });
+          secondaryCats.forEach(function (c) {
+            if (c && c.id && !mergedDeleted[c.id] && !seenCat[c.id]) {
+              seenCat[c.id] = true;
+              mergedCats.push(Object.assign({}, c));
+              localNeedsPushAfterMerge = true;
+            }
+          });
+
+          if (mergedCats.length > 0) {
+            categories = mergedCats;
+          }
+          if (lCatTime > rCatTime) {
+            localNeedsPushAfterMerge = true;
+          }
+          syncMeta.categoriesUpdatedAt = Math.max(lCatTime, rCatTime);
+        }
+
+        // 3. 按事项 ID 合并所有日期下的待办事项（同时处理同一事项跨设备状态更新）
+        const itemMap = {};
+        function ingestItemsMap(sourceItems, isRemoteSource) {
+          if (!sourceItems || typeof sourceItems !== 'object') return;
+          Object.keys(sourceItems).forEach(function (dKey) {
+            const arr = sourceItems[dKey];
+            if (!Array.isArray(arr)) return;
+            arr.forEach(function (it) {
+              if (!it || !it.id) return;
+              const itTime = Number(it.updatedAt) || 0;
+              const delTime = Number(mergedDeleted[it.id]) || 0;
+              if (delTime > 0 && delTime >= itTime) return;
+
+              const existing = itemMap[it.id];
+              if (!existing) {
+                itemMap[it.id] = { dateKey: dKey, item: Object.assign({}, it), fromRemote: isRemoteSource };
+              } else {
+                const exTime = Number(existing.item.updatedAt) || 0;
+                if (itTime > exTime || (itTime === exTime && isRemoteSource)) {
+                  itemMap[it.id] = { dateKey: dKey, item: Object.assign({}, it), fromRemote: isRemoteSource };
+                } else if (exTime > itTime) {
+                  localNeedsPushAfterMerge = true;
+                }
+              }
+            });
+          });
+        }
+
+        ingestItemsMap(memoryStore, false);
+        const localCountBefore = Object.keys(itemMap).length;
+        ingestItemsMap(remote.items, true);
+
+        // 检查本地是否有远端尚未包含的新增事项
+        const remoteIds = {};
+        if (remote.items && typeof remote.items === 'object') {
+          Object.keys(remote.items).forEach(function (dKey) {
+            const arr = remote.items[dKey];
+            if (Array.isArray(arr)) {
+              arr.forEach(function (it) {
+                if (it && it.id) remoteIds[it.id] = true;
+              });
+            }
+          });
+        }
+        if (localCountBefore > 0) {
+          Object.keys(itemMap).forEach(function (id) {
+            if (!remoteIds[id]) {
+              localNeedsPushAfterMerge = true;
+            }
+          });
+        }
+
+        const nextStore = {};
+        Object.keys(itemMap).forEach(function (id) {
+          const entry = itemMap[id];
+          if (!nextStore[entry.dateKey]) {
+            nextStore[entry.dateKey] = [];
+          }
+          nextStore[entry.dateKey].push(entry.item);
+        });
+
+        memoryStore = nextStore;
+        if (!categories.some(function (c) { return c.id === selectedCategoryId; })) {
+          selectedCategoryId = categories[0].id;
+        }
+        saveCategories();
+        saveItems();
+        saveSyncMeta();
+        return localNeedsPushAfterMerge;
+      }
+
+      function encodeBasicAuth(user, pass) {
+        const bytes = new TextEncoder().encode(user + ':' + pass);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) {
+          bin += String.fromCharCode(bytes[i]);
+        }
+        return window.btoa(bin);
+      }
+
+      // 从配置的云端接口拉取 JSON 数据（Pull）
+      async function fetchCloudData(cfg) {
+        if (cfg.mode === 'gist') {
+          const token = cfg.gistToken.trim();
+          const gistId = cfg.gistId.trim();
+          if (!gistId) {
+            return null; // 首次尚未生成 Gist ID，直接进入创建与上传流程
+          }
+          const res = await window.fetch('about:invalid#zPythonSafez' + encodeURIComponent(gistId), {
+            method: 'GET',
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Authorization': 'Bearer ' + token
+            },
+            cache: 'no-store'
+          });
+          if (!res.ok) {
+            throw new Error('GitHub Gist 拉取失败（HTTP ' + res.status + '）');
+          }
+          const data = await res.json();
+          const files = data && data.files ? data.files : {};
+          const fileObj = files[GIST_FILENAME] || files[Object.keys(files)[0]];
+          if (!fileObj) return null;
+          if (fileObj.truncated && fileObj.raw_url) {
+            const rawRes = await window.fetch(fileObj.raw_url, { cache: 'no-store' });
+            return await rawRes.json();
+          }
+          return fileObj.content ? JSON.parse(fileObj.content) : null;
+        }
+
+        if (cfg.mode === 'rest') {
+          const headers = { 'Accept': 'application/json' };
+          const hName = (cfg.restHeaderName || '').trim();
+          const hVal = (cfg.restToken || '').trim();
+          if (hName && hVal) {
+            headers[hName] = hVal;
+          }
+          const res = await window.fetch(cfg.restUrl.trim(), {
+            method: 'GET',
+            headers: headers,
+            cache: 'no-store'
+          });
+          if (res.status === 404) return null;
+          if (!res.ok) {
+            throw new Error('REST 接口拉取失败（HTTP ' + res.status + '）');
+          }
+          const text = await res.text();
+          if (!text.trim()) return null;
+          const json = JSON.parse(text);
+          // 自动兼容 JSONBin v3 的 { record: {...} } 包装结构与直接 JSON 结构
+          return (json && typeof json.record === 'object' && json.record !== null && (json.record.items || json.record.categories))
+            ? json.record
+            : json;
+        }
+
+        if (cfg.mode === 'webdav') {
+          const headers = {};
+          if (cfg.webdavUser || cfg.webdavPass) {
+            headers['Authorization'] = 'Basic ' + encodeBasicAuth(cfg.webdavUser, cfg.webdavPass);
+          }
+          const res = await window.fetch(cfg.webdavUrl.trim(), {
+            method: 'GET',
+            headers: headers,
+            cache: 'no-store'
+          });
+          if (res.status === 404) return null;
+          if (!res.ok) {
+            throw new Error('WebDAV 拉取失败（HTTP ' + res.status + '）');
+          }
+          const text = await res.text();
+          return text.trim() ? JSON.parse(text) : null;
+        }
+
+        return null;
+      }
+
+      // 将最新合并后的完整数据上传至云端接口（Push）
+      async function pushCloudData(cfg, payload) {
+        const bodyStr = JSON.stringify(payload);
+
+        if (cfg.mode === 'gist') {
+          const token = cfg.gistToken.trim();
+          const gistId = cfg.gistId.trim();
+          const filesPayload = {};
+          filesPayload[GIST_FILENAME] = { content: JSON.stringify(payload, null, 2) };
+
+          if (!gistId) {
+            const createRes = await window.fetch('about:invalid#zPythonSafez', {
+              method: 'POST',
+              headers: {
+                'Accept': 'application/vnd.github+json',
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+              },
+              body: JSON.stringify({
+                description: 'Daily Todo List Cloud Sync Data',
+                public: false,
+                files: filesPayload
+              })
+            });
+            if (!createRes.ok) {
+              throw new Error('创建私有 Gist 失败（HTTP ' + createRes.status + '）');
+            }
+            const created = await createRes.json();
+            if (created && created.id) {
+              syncConfig.gistId = created.id;
+              gistIdInput.value = created.id;
+              saveSyncConfigToStorage();
+            }
+            return;
+          }
+
+          const patchRes = await window.fetch('about:invalid#zPythonSafez' + encodeURIComponent(gistId), {
+            method: 'PATCH',
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify({ files: filesPayload })
+          });
+          if (!patchRes.ok) {
+            throw new Error('Gist 上传失败（HTTP ' + patchRes.status + '）');
+          }
+          return;
+        }
+
+        if (cfg.mode === 'rest') {
+          const headers = { 'Content-Type': 'application/json' };
+          const hName = (cfg.restHeaderName || '').trim();
+          const hVal = (cfg.restToken || '').trim();
+          if (hName && hVal) {
+            headers[hName] = hVal;
+          }
+          const res = await window.fetch(cfg.restUrl.trim(), {
+            method: cfg.restMethod === 'POST' ? 'POST' : 'PUT',
+            headers: headers,
+            body: bodyStr
+          });
+          if (!res.ok) {
+            throw new Error('REST 接口上传失败（HTTP ' + res.status + '）');
+          }
+          return;
+        }
+
+        if (cfg.mode === 'webdav') {
+          const headers = { 'Content-Type': 'application/json; charset=utf-8' };
+          if (cfg.webdavUser || cfg.webdavPass) {
+            headers['Authorization'] = 'Basic ' + encodeBasicAuth(cfg.webdavUser, cfg.webdavPass);
+          }
+          const res = await window.fetch(cfg.webdavUrl.trim(), {
+            method: 'PUT',
+            headers: headers,
+            body: bodyStr
+          });
+          if (!res.ok) {
+            throw new Error('WebDAV 上传失败（HTTP ' + res.status + '）');
+          }
+        }
+      }
+
+      function formatSyncTimeStr(ts) {
+        if (!ts) return '';
+        const dt = new Date(ts);
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        const ss = String(dt.getSeconds()).padStart(2, '0');
+        return hh + ':' + mm + ':' + ss;
+      }
+
+      // 启动时或手动触发：拉取云端数据 -> 与本地双向合并 -> 若本地有新改动则回推云端
+      async function pullAndMergeCloud(forcePushAfter) {
+        if (!isCloudConfigured(syncConfig)) {
+          setSyncUIState('local', '当前状态：仅使用浏览器本地存储（localStorage）。', '');
+          return;
+        }
+        if (isSyncingNow) return;
+        isSyncingNow = true;
+        setSyncUIState('syncing', '正在与云端同步数据…', '');
+
+        try {
+          const remoteData = await fetchCloudData(syncConfig);
+          let needPush = Boolean(forcePushAfter);
+          if (remoteData) {
+            const hasLocalNewer = mergeRemotePayloadWithLocal(remoteData);
+            if (hasLocalNewer) needPush = true;
+            renderAll();
+          } else {
+            needPush = true;
+          }
+
+          if (needPush) {
+            await pushCloudData(syncConfig, buildLocalSyncPayload());
+          }
+
+          syncMeta.lastSyncedAt = Date.now();
+          saveSyncMeta();
+          setSyncUIState('synced', '云同步正常 · 上次同步 ' + formatSyncTimeStr(syncMeta.lastSyncedAt), 'success');
+        } catch (err) {
+          const msg = err && err.message ? err.message : '网络请求失败，请检查地址、密钥或跨域（CORS）设置';
+          setSyncUIState('error', '同步异常：' + msg + '（已自动保留本地数据）', 'error');
+        } finally {
+          isSyncingNow = false;
+        }
+      }
+
+      // 每次新增、修改、勾选、删除后防抖异步推送最新数据到云端
+      function scheduleCloudPush() {
+        if (!isCloudConfigured(syncConfig)) return;
+        window.clearTimeout(pushDebounceTimer);
+        setSyncUIState('syncing', '正在上传最新修改到云端…', '');
+        pushDebounceTimer = window.setTimeout(async function () {
+          if (isSyncingNow) {
+            scheduleCloudPush();
+            return;
+          }
+          isSyncingNow = true;
+          try {
+            await pushCloudData(syncConfig, buildLocalSyncPayload());
+            syncMeta.lastSyncedAt = Date.now();
+            saveSyncMeta();
+            setSyncUIState('synced', '已自动同步至云端 · ' + formatSyncTimeStr(syncMeta.lastSyncedAt), 'success');
+          } catch (err) {
+            const msg = err && err.message ? err.message : '上传失败，数据已保存在本地';
+            setSyncUIState('error', '上传异常：' + msg, 'error');
+          } finally {
+            isSyncingNow = false;
+          }
+        }, 450);
+      }
+
+      // ================= 核心待办与分类业务逻辑 =================
       function getCategoryById(catId) {
         const found = categories.find(function (c) { return c.id === catId; });
         if (found) return found;
@@ -1675,9 +2687,12 @@
         });
         if (nextCats.length === categories.length) {
           categories = nextCats;
+          syncMeta.categoriesUpdatedAt = Date.now();
           saveCategories();
+          saveSyncMeta();
           renderActiveCatBadge();
           renderCalendar();
+          scheduleCloudPush();
         }
       }
 
@@ -1979,10 +2994,13 @@
           colorInput.addEventListener('input', function () {
             cat.color = colorInput.value;
             swatchLabel.style.backgroundColor = cat.color;
+            syncMeta.categoriesUpdatedAt = Date.now();
             saveCategories();
+            saveSyncMeta();
             renderActiveCatBadge();
             renderTasks();
             renderCalendar();
+            scheduleCloudPush();
           });
           swatchLabel.appendChild(colorInput);
 
@@ -2132,7 +3150,7 @@
         return li;
       }
 
-      function createDaySection(dateKey, isUpper) {
+      function createDaySection(dateKey, isUpper, showEmptyHint) {
         const section = document.createElement('section');
         section.className = isUpper ? 'list-panel is-upper' : 'list-panel';
         section.dataset.dateKey = dateKey;
@@ -2153,6 +3171,11 @@
             ul.appendChild(createTaskRow(item, dateKey));
           });
           section.appendChild(ul);
+        } else if (showEmptyHint) {
+          const emptyP = document.createElement('p');
+          emptyP.className = 'mobile-day-empty';
+          emptyP.textContent = '当天暂无待办任务';
+          section.appendChild(emptyP);
         }
 
         const addBtn = document.createElement('button');
@@ -2172,6 +3195,13 @@
         section.appendChild(addBtn);
 
         return section;
+      }
+
+      // 渲染手机端 Tab 2【日历视图】下方的单日筛选任务列表
+      function renderMobileCalendarDayTasks() {
+        if (!mobileCalDayPanel) return;
+        mobileCalDayPanel.innerHTML = '';
+        mobileCalDayPanel.appendChild(createDaySection(currentDate, true, true));
       }
 
       function ensureRenderedRangeCoversTasks() {
@@ -2197,7 +3227,7 @@
         for (let i = 0; i < count; i++) {
           const offset = renderedDaysCount + i;
           const dKey = shiftDateKey(currentDate, offset);
-          frag.appendChild(createDaySection(dKey, false));
+          frag.appendChild(createDaySection(dKey, false, false));
         }
         renderedDaysCount += count;
         daysStreamEl.appendChild(frag);
@@ -2213,9 +3243,10 @@
         const frag = document.createDocumentFragment();
         for (let offset = 0; offset < renderedDaysCount; offset++) {
           const dKey = shiftDateKey(currentDate, offset);
-          frag.appendChild(createDaySection(dKey, offset === 0));
+          frag.appendChild(createDaySection(dKey, offset === 0, false));
         }
         daysStreamEl.appendChild(frag);
+        renderMobileCalendarDayTasks();
       }
 
       // Render Right 2/7 Monthly Calendar with Colored Dots
@@ -2318,7 +3349,7 @@
         render15Days();
         renderTasks();
         renderCalendar();
-        if (centerWorkspaceEl) {
+        if (centerWorkspaceEl && window.innerWidth >= 900) {
           centerWorkspaceEl.scrollTop = 0;
         }
       }
@@ -2371,7 +3402,8 @@
           done: false,
           categoryId: chosenCatId,
           location: locationVal,
-          content: contentVal
+          content: contentVal,
+          updatedAt: Date.now()
         });
         saveItems();
         taskModalOverlay.hidden = true;
@@ -2388,6 +3420,7 @@
         } else {
           selectDate(targetDate);
         }
+        scheduleCloudPush();
       }
 
       function toggleItem(dateKey, id, checked) {
@@ -2395,18 +3428,23 @@
         const target = items.find(function (i) { return i.id === id; });
         if (target) {
           target.done = checked;
+          target.updatedAt = Date.now();
           saveItems();
           renderTasks();
           renderCalendar();
+          scheduleCloudPush();
         }
       }
 
       function deleteItem(dateKey, id) {
         const items = getDayItems(dateKey);
         memoryStore[dateKey] = items.filter(function (i) { return i.id !== id; });
+        syncMeta.deletedIds[id] = Date.now();
+        saveSyncMeta();
         saveItems();
         renderTasks();
         renderCalendar();
+        scheduleCloudPush();
       }
 
       // Category 3-Dots Delete Menu Events
@@ -2415,11 +3453,15 @@
         const targetId = activeMenuCatId;
         closeCatActionMenu();
         categories = categories.filter(function (c) { return c.id !== targetId; });
+        syncMeta.deletedIds[targetId] = Date.now();
+        syncMeta.categoriesUpdatedAt = Date.now();
         if (!categories.some(function (c) { return c.id === selectedCategoryId; })) {
           selectedCategoryId = categories[0].id;
         }
+        saveSyncMeta();
         saveCategories();
         renderAll();
+        scheduleCloudPush();
       });
 
       document.addEventListener('pointerdown', function (e) {
@@ -2429,8 +3471,16 @@
       });
 
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !catActionMenu.hidden) {
-          closeCatActionMenu();
+        if (e.key === 'Escape') {
+          if (!catActionMenu.hidden) {
+            closeCatActionMenu();
+          } else if (!syncModalOverlay.hidden) {
+            e.preventDefault();
+            closeSyncModal();
+          } else if (!taskModalOverlay.hidden) {
+            e.preventDefault();
+            closeComposerModal();
+          }
         }
       });
 
@@ -2482,12 +3532,15 @@
         };
         categories.push(newCat);
         selectedCategoryId = newCat.id;
+        syncMeta.categoriesUpdatedAt = Date.now();
+        saveSyncMeta();
         saveCategories();
         customCatForm.hidden = true;
         catErrorMsg.hidden = true;
         newCatNameInput.value = '';
         renderCategories();
         renderActiveCatBadge();
+        scheduleCloudPush();
       }
 
       saveCustomCatBtn.addEventListener('click', submitCustomCategory);
@@ -2500,20 +3553,135 @@
         }
       });
 
+      // Cloud Sync Modal Events
+      function updateSyncFormVisibility() {
+        const mode = syncModeSelect.value;
+        syncGistFields.hidden = mode !== 'gist';
+        syncRestFields.hidden = mode !== 'rest';
+        syncWebdavFields.hidden = mode !== 'webdav';
+      }
+
+      function readFormIntoConfigObj() {
+        return {
+          mode: syncModeSelect.value,
+          gistToken: gistTokenInput.value.trim(),
+          gistId: gistIdInput.value.trim(),
+          restUrl: restUrlInput.value.trim(),
+          restHeaderName: restHeaderNameInput.value.trim(),
+          restMethod: restMethodSelect.value,
+          restToken: restTokenInput.value.trim(),
+          webdavUrl: webdavUrlInput.value.trim(),
+          webdavUser: webdavUserInput.value.trim(),
+          webdavPass: webdavPassInput.value
+        };
+      }
+
+      function validateSyncForm(cfg) {
+        if (cfg.mode === 'gist' && !cfg.gistToken) {
+          return '请输入 GitHub Personal Access Token（需勾选 gist 权限）。';
+        }
+        if (cfg.mode === 'rest' && !cfg.restUrl) {
+          return '请输入 REST API JSON 接口完整 URL。';
+        }
+        if (cfg.mode === 'webdav' && !cfg.webdavUrl) {
+          return '请输入 WebDAV JSON 文件完整地址。';
+        }
+        return '';
+      }
+
+      let lastSyncTrigger = null;
+
+      function openSyncModal(triggerBtn) {
+        lastSyncTrigger = triggerBtn || openSyncModalBtn;
+        syncModeSelect.value = syncConfig.mode || 'none';
+        gistTokenInput.value = syncConfig.gistToken || '';
+        gistIdInput.value = syncConfig.gistId || '';
+        restUrlInput.value = syncConfig.restUrl || '';
+        restHeaderNameInput.value = syncConfig.restHeaderName || 'Authorization';
+        restMethodSelect.value = syncConfig.restMethod || 'PUT';
+        restTokenInput.value = syncConfig.restToken || '';
+        webdavUrlInput.value = syncConfig.webdavUrl || '';
+        webdavUserInput.value = syncConfig.webdavUser || '';
+        webdavPassInput.value = syncConfig.webdavPass || '';
+        updateSyncFormVisibility();
+        syncModalOverlay.hidden = false;
+      }
+
+      function closeSyncModal() {
+        syncModalOverlay.hidden = true;
+        if (lastSyncTrigger && document.body.contains(lastSyncTrigger)) {
+          lastSyncTrigger.focus({ preventScroll: true });
+        }
+      }
+
+      openSyncModalBtn.addEventListener('click', function () {
+        openSyncModal(openSyncModalBtn);
+      });
+
+      mobileCalSyncBtn.addEventListener('click', function () {
+        openSyncModal(mobileCalSyncBtn);
+      });
+
+      closeSyncModalBtn.addEventListener('click', closeSyncModal);
+      cancelSyncModalBtn.addEventListener('click', closeSyncModal);
+
+      syncModalOverlay.addEventListener('click', function (e) {
+        if (e.target === syncModalOverlay) {
+          closeSyncModal();
+        }
+      });
+
+      syncModeSelect.addEventListener('change', updateSyncFormVisibility);
+
+      saveSyncConfigBtn.addEventListener('click', function () {
+        const draft = readFormIntoConfigObj();
+        const err = validateSyncForm(draft);
+        if (err) {
+          setSyncUIState('error', err, 'error');
+          return;
+        }
+        syncConfig = draft;
+        saveSyncConfigToStorage();
+        closeSyncModal();
+        if (isCloudConfigured(syncConfig)) {
+          pullAndMergeCloud(true);
+        } else {
+          setSyncUIState('local', '当前状态：仅使用浏览器本地存储（localStorage）。', '');
+        }
+      });
+
+      syncNowBtn.addEventListener('click', function () {
+        const draft = readFormIntoConfigObj();
+        const err = validateSyncForm(draft);
+        if (err) {
+          setSyncUIState('error', err, 'error');
+          return;
+        }
+        syncConfig = draft;
+        saveSyncConfigToStorage();
+        if (!isCloudConfigured(syncConfig)) {
+          setSyncUIState('local', '当前选择为仅本地存储，请先选择一种云端方式再点击立即同步。', '');
+          return;
+        }
+        pullAndMergeCloud(true);
+      });
+
+      // 切回页面可见状态时（例如手机锁屏唤醒或跨设备切换后），自动拉取云端最新变更
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && isCloudConfigured(syncConfig)) {
+          pullAndMergeCloud(false);
+        }
+      });
+
       // Modal & Task Composer Events
-      openComposerBtn.addEventListener('click', openComposerModal);
+      openComposerBtn.addEventListener('click', function () {
+        openComposerModal(currentDate, openComposerBtn);
+      });
       closeModalBtn.addEventListener('click', closeComposerModal);
       cancelModalBtn.addEventListener('click', closeComposerModal);
 
       taskModalOverlay.addEventListener('click', function (e) {
         if (e.target === taskModalOverlay) {
-          closeComposerModal();
-        }
-      });
-
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !taskModalOverlay.hidden) {
-          e.preventDefault();
           closeComposerModal();
         }
       });
@@ -2583,12 +3751,19 @@
       }
 
       window.addEventListener('scroll', function () {
-        if (window.innerWidth < 900 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 280) {
+        if (window.innerWidth < 900 && activeMobileTab === 'stream' && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 280) {
           appendMoreDays(21);
         }
       }, { passive: true });
 
       renderAll();
+
+      // 启动时若已配置云端存储，自动异步拉取云端数据并与本地合并
+      if (isCloudConfigured(syncConfig)) {
+        pullAndMergeCloud(false);
+      } else {
+        setSyncUIState('local', '当前状态：仅使用浏览器本地存储（localStorage）。', '');
+      }
     })();
   </script>
 </body>
