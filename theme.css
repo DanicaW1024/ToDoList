@@ -1,0 +1,196 @@
+/* =====================================================================
+ *  theme.css — 外观总开关
+ *  ---------------------------------------------------------------------
+ *  想换背景图、调背景透明度、改底色、改 UI 颜色，全部只改这个文件。
+ *  改完保存 → 推到 GitHub → 刷新网页就生效。
+ *  （浏览器缓存了旧样式的话，把 index.html 里 theme.css?v=1 的数字 +1）
+ *
+ *  目录
+ *    ① 背景：背景图 / 背景图透明度 / 底色
+ *    ② 面板透明度：让背景图从 UI 里透出来
+ *    ③ UI 主色：按钮、勾选框、今天高亮
+ *    ④ UI 底色与文字：侧栏、弹窗、边框、文字深浅
+ *    ⑤ 圆角、字体、明暗模式
+ *
+ *  颜色怎么写
+ *    "r, g, b" 三个 0–255 的数字，逗号隔开。
+ *    比如 #38bdf8 就是 56, 189, 248；想更亮就把数字调大。
+ *    在 VS Code 里把鼠标停在数字上，点出现的小色块可以直接取色。
+ * ===================================================================== */
+
+:root {
+  /* ===================================================================
+   * ① 背景
+   * =================================================================== */
+
+  /* 背景图。默认 none = 不显示。
+   *   本地图：  --bg-image: url("bg.jpg");
+   *             （把 bg.jpg 和 index.html 放在同一个文件夹，一起推上 GitHub）
+   *   网图：    --bg-image: url("https://example.com/pic.jpg");
+   *   叠加两张：--bg-image: url("a.jpg"), url("b.png");
+   *
+   * ⚠ 文件名区分大小写，GitHub 上 "BG.JPG" 和 "bg.jpg" 是两个文件。 */
+  --bg-image: url("TodoListBackground.jpg");
+
+  /* 背景图透明度：0 = 完全看不见，1 = 原图满强度。
+   * 想让文字清楚又想要氛围感，推荐 0.15 ~ 0.4。 */
+  --bg-image-opacity: 0.45;
+
+  /* 背景图模糊：0px = 不模糊；6px ~ 16px 比较耐看。 */
+  --bg-image-blur: 0px;
+
+  /* 背景图铺法：cover = 铺满并裁掉多余部分（推荐）
+   *            contain = 完整显示，四周留底色
+   *            repeat  = 平铺（配 --bg-image-size: auto 用） */
+  --bg-image-size: cover;
+  --bg-image-position: center center;
+  --bg-image-repeat: no-repeat;
+
+  /* 底色：背景图下面那层纯色，同时也是所有面板的"调色基准"。
+   * 深蓝 #0f1b2d = 15, 27, 45 */
+  --bg-rgb: 15, 27, 45;
+
+  /* ===================================================================
+   * ② 面板透明度
+   *    值越小 → 面板越透 → 背景图越明显。
+   *    0 = 完全透明，1 = 完全不透明。
+   *    （没有背景图时，面板后面露出的就是同一个底色，
+   *      所以下面的默认值看起来和纯色完全一样，不会改变现有配色。）
+   * =================================================================== */
+
+  --alpha-canvas: 0.88;   /* 中间待办区 + 右侧日历区 */
+  --alpha-sidebar: 0.88;  /* 左侧分类栏、手机顶部"待办类型"横条 */
+  --alpha-surface: 1;     /* 弹窗、分类三点小菜单 */
+  --alpha-bar: 0.96;      /* 手机底部两个标签的导航栏 */
+
+  /* ===================================================================
+   * ③ UI 主色
+   *    想整体换个色系，通常只改 --primary-rgb 和 --accent-rgb 就够。
+   * =================================================================== */
+
+  --primary-rgb: 56, 189, 248;         /* #38bdf8 主色：加号、勾选框、今天、标签底 */
+  --primary-hover-rgb: 125, 211, 252;  /* #7dd3fc 主色被悬停时亮一档 */
+  --primary-ink-rgb: 8, 32, 56;        /* #082038 主色块上的文字（要够深才看得清）*/
+  --accent-rgb: 125, 211, 252;         /* #7dd3fc 强调色：选中项、焦点框、链接 */
+  --success-rgb: 52, 211, 153;         /* #34d399 同步成功的状态点 */
+  --warning-rgb: 251, 191, 36;         /* #fbbf24 预留的提示色 */
+  --danger-rgb: 248, 113, 113;         /* #f87171 删除按钮、错误提示 */
+
+  /* ===================================================================
+   * ④ UI 底色与文字
+   * =================================================================== */
+
+  /* —— 各种"面"的底色 —— */
+  --sidebar-rgb: 20, 36, 59;           /* #14243b 左侧栏、待办类型小标签、手机顶栏 */
+  --surface-rgb: 24, 43, 70;           /* #182b46 弹窗、小菜单 */
+  --surface-subtle-rgb: 29, 51, 82;    /* #1d3352 次级按钮、按下时的底色 */
+  --surface-hover-rgb: 35, 61, 97;     /* #233d61 鼠标悬停底色 */
+  --sorting-rgb: 31, 56, 90;           /* #1f385a 拖动排序时抬起的那一行 */
+  --deep-rgb: 16, 30, 51;              /* #101e33 内嵌小表单、同步状态条 */
+  --field-rgb: 13, 24, 41;             /* #0d1829 输入框、下拉框底色 */
+  --field-alt-rgb: 23, 41, 68;         /* #172944 左侧"自建类型"输入框 */
+
+  /* —— 线条 —— */
+  --border-rgb: 33, 55, 86;            /* #213756 分区分割线 */
+  --border-strong-rgb: 47, 75, 115;    /* #2f4b73 输入框 / 按钮描边 */
+  --border-faint-rgb: 27, 47, 75;      /* #1b2f4b 待办行之间的细线 */
+
+  /* —— 文字 —— */
+  --ink-rgb: 240, 246, 252;            /* #f0f6fc 主要文字（标题、待办内容）*/
+  --ink-secondary-rgb: 203, 213, 225;  /* #cbd5e1 次要文字（日期、分类名）*/
+  --ink-heading-rgb: 139, 161, 189;    /* #8ba1bd 分区小标题 */
+  --ink-detail-rgb: 159, 178, 201;     /* #9fb2c9 详情正文 */
+  --ink-faint-rgb: 110, 132, 163;      /* #6e84a3 最淡的说明文字 / 占位符 */
+  --muted-rgb: 127, 147, 173;          /* #7f93ad 未勾选的圈、辅助文字 */
+  --done-rgb: 100, 116, 139;           /* #64748b 已完成事项的灰 */
+
+  /* —— 阴影与遮罩 —— */
+  --shadow-rgb: 4, 10, 22;             /* 拖拽/弹窗的投影 */
+  --overlay-rgb: 5, 12, 24;            /* 弹窗背后的压暗遮罩 */
+  --white-rgb: 255, 255, 255;          /* 细白描边、悬停高光 */
+
+  /* ===================================================================
+   * ⑤ 圆角、字体、明暗模式
+   * =================================================================== */
+
+  --radius-lg: 10px;
+  --radius-md: 7px;
+  --radius-sm: 6px;
+
+  --mobile-tabbar-h: 62px;   /* 手机底部导航栏高度 */
+
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+          "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+
+  /* 深色界面用 dark；想换浅色主题就改成 light（日期框、下拉框也会跟着变浅，
+   * 记得同时把上面 ①②④ 的颜色换成浅色系）*/
+  color-scheme: dark;
+
+  /* ===================================================================
+   * 以下由上面自动推导，一般不用改
+   * =================================================================== */
+
+  --bg: rgb(var(--bg-rgb));
+  --sidebar-bg: rgb(var(--sidebar-rgb));
+  --surface: rgb(var(--surface-rgb));
+  --surface-subtle: rgb(var(--surface-subtle-rgb));
+  --surface-hover: rgb(var(--surface-hover-rgb));
+  --surface-active: rgba(var(--accent-rgb), 0.16);
+  --border: rgb(var(--border-rgb));
+  --border-strong: rgb(var(--border-strong-rgb));
+  --ink: rgb(var(--ink-rgb));
+  --ink-secondary: rgb(var(--ink-secondary-rgb));
+  --muted: rgb(var(--muted-rgb));
+  --done-gray: rgb(var(--done-rgb));
+  --primary: rgb(var(--primary-rgb));
+  --primary-hover: rgb(var(--primary-hover-rgb));
+  --primary-ink: rgb(var(--primary-ink-rgb));
+  --accent: rgb(var(--accent-rgb));
+  --success: rgb(var(--success-rgb));
+  --warning: rgb(var(--warning-rgb));
+  --danger: rgb(var(--danger-rgb));
+  --danger-soft: rgba(var(--danger-rgb), 0.14);
+
+  /* 带透明度的大面积底色：② 里的四个开关就作用在这里 */
+  --panel-bg: rgba(var(--bg-rgb), var(--alpha-canvas));
+  --panel-sidebar: rgba(var(--sidebar-rgb), var(--alpha-sidebar));
+  --panel-surface: rgba(var(--surface-rgb), var(--alpha-surface));
+  --panel-bar: rgba(var(--sidebar-rgb), var(--alpha-bar));
+}
+
+/* =====================================================================
+ * 背景图层：自动读取上面的 ① 组变量，不需要改动这里
+ * ===================================================================== */
+body::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--bg-image);
+  background-size: var(--bg-image-size);
+  background-position: var(--bg-image-position);
+  background-repeat: var(--bg-image-repeat);
+  opacity: var(--bg-image-opacity);
+  filter: blur(var(--bg-image-blur));
+  /* 往外扩一圈，避免开启模糊时四周露底 */
+  inset: calc(-1 * var(--bg-image-blur) - 2px);
+}
+
+/* =====================================================================
+ * 快速抄作业：想要"照片背景 + 磨砂玻璃"效果，
+ * 把下面这几行抄进上面 :root { } 的花括号里（图片先放到同目录）
+ *
+ *   --bg-image: url("bg.jpg");
+ *   --bg-image-opacity: 0.55;
+ *   --bg-image-blur: 10px;
+ *   --alpha-canvas: 0.68;
+ *   --alpha-sidebar: 0.74;
+ *   --alpha-surface: 0.9;
+ * ===================================================================== */
+
+/* =====================================================================
+ * 备注
+ *  · 手机浏览器地址栏 / 状态栏的颜色在 index.html 第 6 行的
+ *    <meta name="theme-color" content="#0f1b2d">，需要时手动改。
+ *  · 待办类型的彩色圆点由程序生成（每个分类自己挑色），不受这里影响。
+ * ===================================================================== */
