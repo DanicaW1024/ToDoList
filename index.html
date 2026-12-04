@@ -1,0 +1,2595 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>每日待办与已做清单</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1b2d;
+      --sidebar-bg: #14243b;
+      --surface: #182b46;
+      --surface-subtle: #1d3352;
+      --surface-hover: #233d61;
+      --surface-active: rgba(125, 211, 252, 0.16);
+      --border: #213756;
+      --border-strong: #2f4b73;
+      --ink: #f0f6fc;
+      --ink-secondary: #cbd5e1;
+      --muted: #7f93ad;
+      --done-gray: #64748b;
+      --primary: #38bdf8;
+      --primary-hover: #7dd3fc;
+      --primary-ink: #082038;
+      --accent: #7dd3fc;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --radius-lg: 10px;
+      --radius-md: 7px;
+      --radius-sm: 6px;
+      --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Desktop 1/7 : 4/7 : 2/7 Deep-Blue shell */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 1fr;
+      min-height: 100vh;
+      background: var(--bg);
+    }
+
+    @media (min-width: 900px) {
+      .app-shell {
+        grid-template-columns: minmax(165px, 1fr) minmax(0, 4fr) minmax(235px, 2fr);
+        height: 100vh;
+        overflow: hidden;
+      }
+    }
+
+    /* ================= Left 1/7 Deep-Blue Sidebar ================= */
+    .left-strip {
+      background: var(--sidebar-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    @media (min-width: 900px) {
+      .left-strip {
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+        height: 100vh;
+        overflow: hidden;
+      }
+    }
+
+    /* Top 1/4: Category & Color Selector + Custom Builder (scrollable, hidden scrollbar) */
+    .strip-categories {
+      padding: 14px 10px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .strip-categories > * {
+      flex-shrink: 0;
+    }
+
+    .strip-categories::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 900px) {
+      .strip-categories {
+        flex: 0 0 26%;
+        max-height: 28%;
+        min-height: 120px;
+      }
+    }
+
+    .strip-section-title {
+      margin: 0;
+      padding: 0 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .btn-ghost-xs {
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 2px 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease;
+    }
+
+    .btn-ghost-xs:hover {
+      background: var(--surface-active);
+    }
+
+    .btn-ghost-xs:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .category-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      position: relative;
+    }
+
+    .category-item {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 7px 5px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: default;
+      transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease, scale 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      min-width: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      will-change: transform;
+    }
+
+    .category-item.is-pressing {
+      background: var(--surface-subtle);
+      scale: 0.985;
+    }
+
+    .category-item.is-sorting {
+      background: #1f385a;
+      border-color: var(--accent);
+      box-shadow: 0 12px 28px rgba(4, 10, 22, 0.62), 0 0 0 1px rgba(125, 211, 252, 0.22);
+      scale: 1.03;
+      pointer-events: none;
+    }
+
+    .category-item.is-sorting.is-settling {
+      background: var(--surface-subtle);
+      box-shadow: 0 3px 10px rgba(4, 10, 22, 0.28);
+      border-color: rgba(125, 211, 252, 0.35);
+    }
+
+    .category-placeholder {
+      list-style: none;
+      border-radius: var(--radius-sm);
+      border: 1px dashed rgba(125, 211, 252, 0.38);
+      background: rgba(56, 189, 248, 0.07);
+      flex-shrink: 0;
+      pointer-events: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    body.is-dragging-cat,
+    body.is-dragging-cat * {
+      cursor: grabbing !important;
+      user-select: none !important;
+    }
+
+    .cat-dots-btn {
+      width: 18px;
+      height: 22px;
+      padding: 0;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      touch-action: none;
+      transition: color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .cat-dots-btn:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .cat-dots-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .cat-dots-icon {
+      width: 12px;
+      height: 14px;
+      display: block;
+      pointer-events: none;
+    }
+
+    .color-swatch-wrap {
+      position: relative;
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.32);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .color-swatch-input {
+      position: absolute;
+      inset: -4px;
+      width: 22px;
+      height: 22px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      opacity: 0;
+    }
+
+    .color-swatch-wrap:focus-within {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .category-name-btn {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--ink-secondary);
+      background: transparent;
+      border: none;
+      padding: 0;
+      text-align: left;
+      cursor: default;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Floating Popover Menu for Category 3-Dots Click */
+    .cat-action-menu {
+      position: fixed;
+      z-index: 120;
+      min-width: 124px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 26px rgba(4, 10, 22, 0.58);
+    }
+
+    .cat-action-menu[hidden] {
+      display: none;
+    }
+
+    .cat-action-delete {
+      width: 100%;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      text-align: left;
+      padding: 6px 10px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--danger);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease;
+    }
+
+    .cat-action-delete:hover:not(:disabled) {
+      background: var(--danger-soft);
+    }
+
+    .cat-action-delete:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .cat-action-delete:disabled {
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .custom-cat-form {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      background: #101e33;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .custom-cat-form[hidden] {
+      display: none;
+    }
+
+    .custom-cat-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .custom-cat-input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      font: inherit;
+      font-size: 12px;
+      padding: 5px 7px;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      background: #172944;
+      color: var(--ink);
+    }
+
+    .custom-cat-input::placeholder {
+      color: #6e84a3;
+    }
+
+    .custom-cat-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .custom-cat-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+
+    .btn-mini {
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    .btn-mini:hover {
+      background: var(--surface-hover);
+    }
+
+    .btn-mini-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-ink);
+    }
+
+    .btn-mini-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .cat-error {
+      margin: 0;
+      font-size: 11px;
+      color: var(--danger);
+    }
+
+    .cat-error[hidden] {
+      display: none;
+    }
+
+    /* Bottom 3/4: 15-Day Strip (Future 7 above, Today center, Past 7 below) */
+    .strip-days-wrap {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .strip-days-wrap::-webkit-scrollbar {
+      display: none;
+    }
+
+    .days-15-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      flex: 1 0 auto;
+      display: grid;
+      grid-template-rows: repeat(15, minmax(30px, 1fr));
+      gap: 2px;
+    }
+
+    .day-15-btn {
+      width: 100%;
+      font: inherit;
+      font-size: 12px;
+      padding: 2px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      transition: background-color 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .day-15-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .day-15-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .day-15-btn.is-past {
+      color: #6e84a3;
+    }
+
+    .day-15-btn.is-today {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .day-15-btn.is-today .day-15-tag {
+      background: var(--primary);
+      color: var(--primary-ink);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      opacity: 1;
+    }
+
+    .day-15-btn.is-selected {
+      background: var(--surface-active);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .day-15-tag {
+      font-size: 11px;
+      opacity: 0.85;
+    }
+
+    /* ================= Middle 4/7 Workspace ================= */
+    .center-workspace {
+      padding: 34px clamp(20px, 4.5vw, 56px);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+      background: var(--bg);
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .center-workspace > * {
+      flex-shrink: 0;
+    }
+
+    .center-workspace::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 900px) {
+      .center-workspace {
+        height: 100vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+    }
+
+    .workspace-header,
+    .lists-stack {
+      width: 100%;
+      max-width: 760px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .workspace-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .workspace-title {
+      margin: 0;
+      font-size: 25px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-plus-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: var(--primary);
+      color: var(--primary-ink);
+      font: inherit;
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0 2px;
+      transition: background-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .btn-plus-icon:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-plus-icon:active {
+      transform: translateY(1px);
+    }
+
+    .btn-plus-icon:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-ink);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+    }
+
+    .btn-today-jump {
+      background: transparent;
+      border-color: var(--border-strong);
+      color: var(--accent);
+      font-size: 12px;
+      padding: 5px 12px;
+    }
+
+    .btn-today-jump:hover {
+      background: var(--surface-active);
+      color: var(--accent);
+    }
+
+    .btn-today-jump[hidden] {
+      display: none;
+    }
+
+    .cat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ================= Task Creation Modal ================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 12, 24, 0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-overlay[hidden] {
+      display: none;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 48px rgba(4, 10, 22, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .modal-close-btn {
+      font: inherit;
+      font-size: 18px;
+      line-height: 1;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      border-radius: 5px;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close-btn:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+    }
+
+    .modal-close-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .modal-row-2col {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 480px) {
+      .modal-row-2col {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .modal-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .modal-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #0d1829;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      transition: border-color 0.14s ease;
+    }
+
+    .modal-select-wrap:focus-within {
+      border-color: var(--accent);
+    }
+
+    .modal-select {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      font-size: 13px;
+      color: var(--ink);
+      background: #0d1829;
+      border: none;
+      padding: 8px 0;
+      cursor: pointer;
+    }
+
+    .modal-select:focus {
+      outline: none;
+    }
+
+    .task-input,
+    .modal-textarea {
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      font-size: 13.5px;
+      color: var(--ink);
+      background: #0d1829;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      transition: border-color 0.14s ease;
+    }
+
+    .modal-textarea {
+      resize: vertical;
+      min-height: 72px;
+      line-height: 1.5;
+    }
+
+    .task-input::placeholder,
+    .modal-textarea::placeholder {
+      color: #6e84a3;
+    }
+
+    .task-input:focus,
+    .modal-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .task-input.is-invalid {
+      border-color: var(--danger);
+    }
+
+    .validation-msg {
+      margin: 0;
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    .validation-msg:empty {
+      display: none;
+    }
+
+    .modal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Continuous Multi-Day Stream Sections (matching reference layout) */
+    .lists-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 30px;
+      padding-bottom: 48px;
+    }
+
+    .list-panel {
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 9px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #8ba1bd;
+      letter-spacing: 0.01em;
+    }
+
+    .list-panel.is-upper .panel-title {
+      color: var(--ink);
+    }
+
+    .item-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 4px;
+      border-bottom: 1px solid #1b2f4b;
+      background: transparent;
+      transition: background-color 0.12s ease;
+    }
+
+    .item-row:hover {
+      background: rgba(125, 211, 252, 0.04);
+    }
+
+    .item-check-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    /* Circular Checkbox (light-blue accent, cancellable anytime) */
+    .item-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      margin: 2px 0 0;
+      flex-shrink: 0;
+      border: 1.5px solid #7f93ad;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      display: grid;
+      place-content: center;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .item-checkbox:hover {
+      border-color: var(--primary);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .item-checkbox:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .item-checkbox::before {
+      content: "";
+      width: 8px;
+      height: 4.5px;
+      border-left: 1.8px solid var(--primary-ink);
+      border-bottom: 1.8px solid var(--primary-ink);
+      transform: rotate(-45deg) translate(0.5px, -0.5px) scale(0);
+      transition: transform 0.12s ease-in-out;
+    }
+
+    .item-checkbox:checked {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .item-checkbox:checked:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .item-checkbox:checked::before {
+      transform: rotate(-45deg) translate(0.5px, -0.5px) scale(1);
+    }
+
+    .item-body {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .item-content {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .item-cat-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #14243b;
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+      transition: color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .item-text {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink);
+      word-break: break-word;
+      line-height: 1.5;
+      transition: color 0.12s ease;
+    }
+
+    .item-detail-line {
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-word;
+      line-height: 1.4;
+      transition: color 0.12s ease;
+    }
+
+    .item-detail-content {
+      font-size: 12.5px;
+      color: #9fb2c9;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.5;
+      transition: color 0.12s ease;
+    }
+
+    /* Checked items turn gray in place */
+    .item-row.is-done .item-text,
+    .item-row.is-done .item-detail-line,
+    .item-row.is-done .item-detail-content {
+      color: var(--done-gray);
+    }
+
+    .item-row.is-done .item-cat-tag {
+      color: var(--done-gray);
+      border-color: var(--border);
+      background: rgba(20, 36, 59, 0.5);
+    }
+
+    .item-row.is-done .item-cat-tag .cat-dot {
+      opacity: 0.45;
+    }
+
+    .delete-btn {
+      font: inherit;
+      font-size: 12px;
+      color: #6e84a3;
+      background: transparent;
+      border: none;
+      border-radius: 5px;
+      padding: 3px 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .delete-btn:hover {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .delete-btn:focus-visible {
+      outline: 2px solid var(--danger);
+      outline-offset: 1px;
+    }
+
+    .day-add-btn {
+      align-self: flex-start;
+      font: inherit;
+      font-size: 13px;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 4px 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      transition: color 0.14s ease;
+    }
+
+    .day-add-plus {
+      color: var(--primary);
+      font-size: 18px;
+      font-weight: 400;
+      line-height: 1;
+      width: 18px;
+      text-align: center;
+      display: inline-block;
+      transition: color 0.14s ease;
+    }
+
+    .day-add-btn:hover {
+      color: var(--accent);
+    }
+
+    .day-add-btn:hover .day-add-plus {
+      color: var(--primary-hover);
+    }
+
+    .day-add-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ================= Right 2/7 Deep-Blue Calendar ================= */
+    .right-sidebar {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 34px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .right-sidebar > * {
+      flex-shrink: 0;
+    }
+
+    .right-sidebar::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 900px) {
+      .right-sidebar {
+        border-top: none;
+        border-left: 1px solid var(--border);
+        height: 100vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+    }
+
+    .calendar-card {
+      background: transparent;
+      border: none;
+      padding: 0;
+    }
+
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .cal-month-label {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Segmented [ ‹ | › ] deep-blue pill control */
+    .cal-nav-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--sidebar-bg);
+    }
+
+    .cal-nav-btn {
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      width: 28px;
+      height: 26px;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .cal-nav-btn + .cal-nav-btn {
+      border-left: 1px solid var(--border-strong);
+    }
+
+    .cal-nav-btn:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+    }
+
+    .cal-nav-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 3px;
+    }
+
+    .cal-cell-empty {
+      min-height: 44px;
+    }
+
+    .cal-day-btn {
+      min-width: 0;
+      min-height: 44px;
+      padding: 5px 2px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 4px;
+      overflow: hidden;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .cal-day-btn:hover {
+      background: var(--surface-subtle);
+    }
+
+    .cal-day-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .cal-day-num {
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      min-width: 24px;
+      height: 22px;
+      padding: 0 4px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Light-blue rounded badge on Today */
+    .cal-day-btn.is-today .cal-day-num {
+      background: var(--primary);
+      color: var(--primary-ink);
+      font-weight: 700;
+    }
+
+    .cal-day-btn.is-selected {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(125, 211, 252, 0.5);
+    }
+
+    .cal-day-btn.is-selected:not(.is-today) .cal-day-num {
+      background: rgba(125, 211, 252, 0.22);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .cal-dots {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      width: 100%;
+      max-width: 100%;
+      padding: 0 1px;
+    }
+
+    .cal-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      flex: 0 0 5px;
+      position: relative;
+      box-shadow: 0 0 0 0.75px var(--bg);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left 1/7 Vertical Strip -->
+    <aside class="left-strip" aria-label="分类与十五日导航">
+      <!-- Top 1/4: Category & Color Selection -->
+      <section class="strip-categories" aria-labelledby="catSectionHeading">
+        <div class="strip-section-title">
+          <span id="catSectionHeading">待办类型</span>
+          <button type="button" id="toggleCustomCatBtn" class="btn-ghost-xs">+ 自建</button>
+        </div>
+
+        <ul id="categoryList" class="category-list"></ul>
+
+        <div id="customCatForm" class="custom-cat-form" hidden>
+          <div class="custom-cat-row">
+            <label class="color-swatch-wrap" id="newCatSwatchWrap" title="选择颜色">
+              <input type="color" id="newCatColorInput" class="color-swatch-input" value="#38bdf8" aria-label="新类型颜色">
+            </label>
+            <input type="text" id="newCatNameInput" class="custom-cat-input" placeholder="输入自建名称" maxlength="12" autocomplete="off">
+          </div>
+          <p id="catErrorMsg" class="cat-error" hidden></p>
+          <div class="custom-cat-actions">
+            <button type="button" id="cancelCustomCatBtn" class="btn-mini">取消</button>
+            <button type="button" id="saveCustomCatBtn" class="btn-mini btn-mini-primary">添加</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom 3/4: 15-Day Dates (Future 7 top, Today center, Past 7 bottom) -->
+      <nav class="strip-days-wrap" aria-label="前后七天日期">
+        <ul id="days15List" class="days-15-list"></ul>
+      </nav>
+    </aside>
+
+    <!-- Middle 4/7: Unified Daily Todo Stream -->
+    <main class="center-workspace">
+      <header class="workspace-header">
+        <h1 id="workspaceDateTitle" class="workspace-title"></h1>
+        <div class="header-actions">
+          <button type="button" id="jumpTodayBtn" class="btn btn-secondary btn-today-jump" hidden>回到今日</button>
+          <button type="button" id="openComposerBtn" class="btn-plus-icon" aria-label="新增事项" title="新增事项">+</button>
+        </div>
+      </header>
+
+      <div id="daysStream" class="lists-stack"></div>
+    </main>
+
+    <!-- Right 2/7: Monthly Calendar with Colored Dots -->
+    <aside class="right-sidebar" aria-label="月度日历">
+      <section class="calendar-card" aria-labelledby="calMonthLabel">
+        <div class="cal-header">
+          <span id="calMonthLabel" class="cal-month-label"></span>
+          <div class="cal-nav-group">
+            <button type="button" id="prevMonthBtn" class="cal-nav-btn" aria-label="上个月">‹</button>
+            <button type="button" id="nextMonthBtn" class="cal-nav-btn" aria-label="下个月">›</button>
+          </div>
+        </div>
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+        </div>
+        <div id="calGrid" class="cal-grid"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Category 3-Dots Action Menu -->
+  <div id="catActionMenu" class="cat-action-menu" role="menu" hidden>
+    <button type="button" id="catDeleteConfirmBtn" class="cat-action-delete" role="menuitem"></button>
+  </div>
+
+  <!-- Task Creation Modal -->
+  <div id="taskModalOverlay" class="modal-overlay" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="composerLabel">
+      <div class="modal-header">
+        <h2 id="composerLabel" class="modal-title">新增事项</h2>
+        <button type="button" id="closeModalBtn" class="modal-close-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field">
+          <label for="taskInput" class="modal-label">待办标题</label>
+          <input
+            type="text"
+            id="taskInput"
+            class="task-input"
+            placeholder="输入待办标题…"
+            autocomplete="off"
+          >
+          <p id="validationMsg" class="validation-msg" role="alert" aria-live="polite"></p>
+        </div>
+
+        <div class="modal-row-2col">
+          <div class="modal-field">
+            <label for="modalCategorySelect" class="modal-label">待办类型</label>
+            <div class="modal-select-wrap">
+              <span id="activeCatDot" class="cat-dot"></span>
+              <select id="modalCategorySelect" class="modal-select"></select>
+            </div>
+          </div>
+
+          <div class="modal-field">
+            <label for="modalDateInput" class="modal-label">日期</label>
+            <input type="date" id="modalDateInput" class="task-input">
+          </div>
+        </div>
+
+        <div class="modal-field">
+          <label for="taskLocationInput" class="modal-label">地点</label>
+          <input
+            type="text"
+            id="taskLocationInput"
+            class="task-input"
+            placeholder="输入地点（选填）"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="modal-field">
+          <label for="taskContentInput" class="modal-label">内容</label>
+          <textarea
+            id="taskContentInput"
+            class="modal-textarea"
+            rows="3"
+            placeholder="输入详细内容（选填）"
+          ></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelModalBtn" class="btn btn-secondary">取消</button>
+        <button type="button" id="addTodoBtn" class="btn btn-primary">添加待办</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const ITEMS_STORAGE_KEY = 'daily_todo_done_records_v1';
+      const CATS_STORAGE_KEY = 'daily_todo_categories_v1';
+
+      const DEFAULT_CATEGORIES = [
+        { id: 'urgent', name: '紧急', color: '#ef4444', builtin: true },
+        { id: 'daily', name: '日常', color: '#38bdf8', builtin: true },
+        { id: 'sub_urgent', name: '次紧急', color: '#f59e0b', builtin: true }
+      ];
+
+      let memoryStore = {};
+      let categories = DEFAULT_CATEGORIES.map(function (c) { return Object.assign({}, c); });
+
+      function loadState() {
+        try {
+          const rawCats = window.localStorage.getItem(CATS_STORAGE_KEY);
+          if (rawCats) {
+            const parsedCats = JSON.parse(rawCats);
+            if (Array.isArray(parsedCats) && parsedCats.length > 0) {
+              categories = parsedCats;
+            }
+          }
+        } catch (_) {
+          // Fallback to default categories
+        }
+
+        try {
+          const rawItems = window.localStorage.getItem(ITEMS_STORAGE_KEY);
+          if (rawItems) {
+            const parsedItems = JSON.parse(rawItems);
+            if (parsedItems && typeof parsedItems === 'object') {
+              memoryStore = parsedItems;
+            }
+          }
+        } catch (_) {
+          // Keep in-memory state if localStorage is restricted
+        }
+      }
+
+      function saveItems() {
+        try {
+          window.localStorage.setItem(ITEMS_STORAGE_KEY, JSON.stringify(memoryStore));
+        } catch (_) {}
+      }
+
+      function saveCategories() {
+        try {
+          window.localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(categories));
+        } catch (_) {}
+      }
+
+      function toDateKey(dt) {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+      }
+
+      function getTodayKey() {
+        return toDateKey(new Date());
+      }
+
+      function parseDateKey(dateKey) {
+        const parts = dateKey.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function shiftDateKey(dateKey, offsetDays) {
+        const dt = parseDateKey(dateKey);
+        dt.setDate(dt.getDate() + offsetDays);
+        return toDateKey(dt);
+      }
+
+      function formatFullDateTitle(dateKey) {
+        const parts = dateKey.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        return parts[0] + '年' + parts[1] + '月' + parts[2] + '日 ' + weekdays[dt.getDay()];
+      }
+
+      function formatSectionDateHeading(dateKey) {
+        const parts = dateKey.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const todayKey = getTodayKey();
+        const todayYear = Number(todayKey.split('-')[0]);
+        const md = (parts[0] !== todayYear ? parts[0] + '年' : '') + parts[1] + '月' + parts[2] + '日';
+        const wk = weekdays[dt.getDay()];
+        if (dateKey === todayKey) {
+          return md + ' · 今天 · ' + wk;
+        }
+        if (dateKey === shiftDateKey(todayKey, 1)) {
+          return md + ' · 明天 · ' + wk;
+        }
+        if (dateKey === shiftDateKey(todayKey, -1)) {
+          return md + ' · 昨天 · ' + wk;
+        }
+        return md + ' · ' + wk;
+      }
+
+      function daysBetweenKeys(startKey, endKey) {
+        const a = startKey.split('-').map(Number);
+        const b = endKey.split('-').map(Number);
+        const utcA = Date.UTC(a[0], a[1] - 1, a[2]);
+        const utcB = Date.UTC(b[0], b[1] - 1, b[2]);
+        return Math.round((utcB - utcA) / 86400000);
+      }
+
+      function createId() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      // DOM elements
+      const stripCategoriesEl = document.querySelector('.strip-categories');
+      const categoryListEl = document.getElementById('categoryList');
+      const toggleCustomCatBtn = document.getElementById('toggleCustomCatBtn');
+      const customCatForm = document.getElementById('customCatForm');
+      const newCatSwatchWrap = document.getElementById('newCatSwatchWrap');
+      const newCatColorInput = document.getElementById('newCatColorInput');
+      const newCatNameInput = document.getElementById('newCatNameInput');
+      const catErrorMsg = document.getElementById('catErrorMsg');
+      const cancelCustomCatBtn = document.getElementById('cancelCustomCatBtn');
+      const saveCustomCatBtn = document.getElementById('saveCustomCatBtn');
+      const catActionMenu = document.getElementById('catActionMenu');
+      const catDeleteConfirmBtn = document.getElementById('catDeleteConfirmBtn');
+
+      const days15ListEl = document.getElementById('days15List');
+      const centerWorkspaceEl = document.querySelector('.center-workspace');
+      const workspaceDateTitle = document.getElementById('workspaceDateTitle');
+      const jumpTodayBtn = document.getElementById('jumpTodayBtn');
+      const openComposerBtn = document.getElementById('openComposerBtn');
+
+      const taskModalOverlay = document.getElementById('taskModalOverlay');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const cancelModalBtn = document.getElementById('cancelModalBtn');
+      const activeCatDot = document.getElementById('activeCatDot');
+      const modalCategorySelect = document.getElementById('modalCategorySelect');
+      const modalDateInput = document.getElementById('modalDateInput');
+      const taskInput = document.getElementById('taskInput');
+      const taskLocationInput = document.getElementById('taskLocationInput');
+      const taskContentInput = document.getElementById('taskContentInput');
+      const addTodoBtn = document.getElementById('addTodoBtn');
+      const validationMsg = document.getElementById('validationMsg');
+
+      const daysStreamEl = document.getElementById('daysStream');
+
+      const calMonthLabel = document.getElementById('calMonthLabel');
+      const prevMonthBtn = document.getElementById('prevMonthBtn');
+      const nextMonthBtn = document.getElementById('nextMonthBtn');
+      const calGrid = document.getElementById('calGrid');
+
+      loadState();
+
+      let currentDate = getTodayKey();
+      const initialTodayDt = parseDateKey(currentDate);
+      let calYear = initialTodayDt.getFullYear();
+      let calMonth = initialTodayDt.getMonth(); // 0-11
+      let selectedCategoryId = categories.some(function (c) { return c.id === 'daily'; })
+        ? 'daily'
+        : categories[0].id;
+
+      newCatSwatchWrap.style.backgroundColor = newCatColorInput.value;
+
+      function getCategoryById(catId) {
+        const found = categories.find(function (c) { return c.id === catId; });
+        if (found) return found;
+        const dailyFallback = categories.find(function (c) { return c.id === 'daily'; });
+        return dailyFallback || categories[0];
+      }
+
+      function getDayItems(dateKey) {
+        if (!Array.isArray(memoryStore[dateKey])) {
+          memoryStore[dateKey] = [];
+        }
+        return memoryStore[dateKey];
+      }
+
+      function clearValidation() {
+        validationMsg.textContent = '';
+        taskInput.classList.remove('is-invalid');
+      }
+
+      function showValidation(msg) {
+        validationMsg.textContent = msg;
+        taskInput.classList.add('is-invalid');
+        taskInput.focus();
+      }
+
+      let activeMenuCatId = null;
+
+      function closeCatActionMenu() {
+        catActionMenu.hidden = true;
+        activeMenuCatId = null;
+      }
+
+      function toggleCatActionMenu(cat, anchorBtn) {
+        if (!catActionMenu.hidden && activeMenuCatId === cat.id) {
+          closeCatActionMenu();
+          return;
+        }
+        activeMenuCatId = cat.id;
+        if (categories.length <= 1) {
+          catDeleteConfirmBtn.disabled = true;
+          catDeleteConfirmBtn.textContent = '至少保留一个类型';
+        } else {
+          catDeleteConfirmBtn.disabled = false;
+          catDeleteConfirmBtn.textContent = '删除「' + cat.name + '」';
+        }
+        catActionMenu.hidden = false;
+        const rect = anchorBtn.getBoundingClientRect();
+        const menuRect = catActionMenu.getBoundingClientRect();
+        const top = Math.min(window.innerHeight - menuRect.height - 8, rect.bottom + 4);
+        const left = Math.max(8, rect.left);
+        catActionMenu.style.top = top + 'px';
+        catActionMenu.style.left = left + 'px';
+      }
+
+      let activeDropFinish = null;
+
+      function syncCategoriesFromDOM() {
+        const hasPlaceholder = Boolean(categoryListEl.querySelector('.category-placeholder'));
+        const orderedIds = Array.prototype.slice.call(categoryListEl.children)
+          .filter(function (el) {
+            return hasPlaceholder ? !el.classList.contains('is-sorting') : true;
+          })
+          .map(function (el) {
+            return el.dataset.catId;
+          })
+          .filter(Boolean);
+        const nextCats = [];
+        orderedIds.forEach(function (id) {
+          const found = categories.find(function (c) { return c.id === id; });
+          if (found) nextCats.push(found);
+        });
+        if (nextCats.length === categories.length) {
+          categories = nextCats;
+          saveCategories();
+          renderActiveCatBadge();
+          renderCalendar();
+        }
+      }
+
+      function getPrevFlowSibling(node, skipNode) {
+        let cur = node.previousElementSibling;
+        while (cur && cur === skipNode) {
+          cur = cur.previousElementSibling;
+        }
+        return cur;
+      }
+
+      function getNextFlowSibling(node, skipNode) {
+        let cur = node.nextElementSibling;
+        while (cur && cur === skipNode) {
+          cur = cur.nextElementSibling;
+        }
+        return cur;
+      }
+
+      function animatePlaceholderSwap(excludeLi, performDOMMove) {
+        const siblings = Array.prototype.slice.call(categoryListEl.children).filter(function (el) {
+          return el !== excludeLi && !el.classList.contains('category-placeholder');
+        });
+        const firstTops = new Map();
+        siblings.forEach(function (el) {
+          firstTops.set(el, el.getBoundingClientRect().top);
+        });
+
+        siblings.forEach(function (el) {
+          el.style.transition = 'none';
+          el.style.transform = '';
+        });
+        performDOMMove();
+
+        const movedEls = [];
+        siblings.forEach(function (el) {
+          const firstTop = firstTops.get(el);
+          const lastTop = el.getBoundingClientRect().top;
+          const dy = firstTop - lastTop;
+          if (Math.abs(dy) > 0.5) {
+            el.style.transform = 'translate3d(0, ' + dy + 'px, 0)';
+            movedEls.push(el);
+          }
+        });
+
+        if (movedEls.length > 0) {
+          void categoryListEl.offsetHeight;
+          movedEls.forEach(function (el) {
+            el.style.transition = 'transform 230ms cubic-bezier(0.22, 1, 0.36, 1)';
+            el.style.transform = 'translate3d(0, 0, 0)';
+          });
+        }
+      }
+
+      // Render Top-Left 1/4 Categories & Color pickers
+      function renderCategories() {
+        categoryListEl.innerHTML = '';
+        categories.forEach(function (cat) {
+          const li = document.createElement('li');
+          li.className = 'category-item';
+          li.dataset.catId = cat.id;
+
+          // Left 3 vertical dots: click to show delete menu, long-press to drag-reorder with animation
+          const dotsBtn = document.createElement('button');
+          dotsBtn.type = 'button';
+          dotsBtn.className = 'cat-dots-btn';
+          dotsBtn.title = '点击删除 / 长按拖动排序';
+          dotsBtn.setAttribute('aria-label', '操作或排序：' + cat.name);
+          dotsBtn.innerHTML = '<svg class="cat-dots-icon" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><circle cx="6" cy="2.5" r="1.3"></circle><circle cx="6" cy="7" r="1.3"></circle><circle cx="6" cy="11.5" r="1.3"></circle></svg>';
+
+          dotsBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (e.detail === 0) {
+              toggleCatActionMenu(cat, dotsBtn);
+            }
+          });
+
+          dotsBtn.addEventListener('pointerdown', function (e) {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            e.preventDefault();
+
+            if (activeDropFinish) {
+              activeDropFinish();
+            }
+
+            let isSorting = false;
+            let finished = false;
+            const startY = e.clientY;
+            let lastClientY = e.clientY;
+            const downTime = Date.now();
+            let initialRect = null;
+            let placeholder = null;
+            let autoScrollRaf = 0;
+
+            li.classList.add('is-pressing');
+
+            function updateSortPosition(clientY) {
+              if (!isSorting || !initialRect || !placeholder) return;
+              const listRect = categoryListEl.getBoundingClientRect();
+              const scRect = stripCategoriesEl ? stripCategoriesEl.getBoundingClientRect() : listRect;
+              const rawTop = initialRect.top + (clientY - startY);
+              const minTop = Math.max(scRect.top - 4, listRect.top - 4);
+              const maxTop = Math.min(scRect.bottom + 4, listRect.bottom + 4) - initialRect.height;
+              const clampedTop = maxTop >= minTop
+                ? Math.max(minTop, Math.min(maxTop, rawTop))
+                : rawTop;
+              const deltaY = clampedTop - initialRect.top;
+              li.style.transform = 'translate3d(0, ' + deltaY + 'px, 0)';
+
+              const draggedCenterY = clampedTop + initialRect.height / 2;
+              const listRectTop = listRect.top;
+
+              let targetMove = null;
+              let prevSib = getPrevFlowSibling(placeholder, li);
+              while (prevSib) {
+                const prevMid = listRectTop + prevSib.offsetTop + prevSib.offsetHeight / 2;
+                if (draggedCenterY < prevMid) {
+                  const capturedPrev = prevSib;
+                  targetMove = function () {
+                    categoryListEl.insertBefore(placeholder, capturedPrev);
+                  };
+                  prevSib = getPrevFlowSibling(prevSib, li);
+                } else {
+                  break;
+                }
+              }
+
+              if (!targetMove) {
+                let nextSib = getNextFlowSibling(placeholder, li);
+                while (nextSib) {
+                  const nextMid = listRectTop + nextSib.offsetTop + nextSib.offsetHeight / 2;
+                  if (draggedCenterY > nextMid) {
+                    const capturedNext = nextSib;
+                    targetMove = function () {
+                      const refAfter = getNextFlowSibling(capturedNext, li);
+                      categoryListEl.insertBefore(placeholder, refAfter);
+                    };
+                    nextSib = getNextFlowSibling(nextSib, li);
+                  } else {
+                    break;
+                  }
+                }
+              }
+
+              if (targetMove) {
+                animatePlaceholderSwap(li, targetMove);
+                syncCategoriesFromDOM();
+              }
+            }
+
+            function runAutoScroll() {
+              if (!isSorting || finished) return;
+              if (stripCategoriesEl) {
+                const scRect = stripCategoriesEl.getBoundingClientRect();
+                let scrollDelta = 0;
+                if (lastClientY < scRect.top + 24) {
+                  scrollDelta = -4;
+                } else if (lastClientY > scRect.bottom - 24) {
+                  scrollDelta = 4;
+                }
+                if (scrollDelta !== 0) {
+                  const prevScroll = stripCategoriesEl.scrollTop;
+                  stripCategoriesEl.scrollTop += scrollDelta;
+                  if (stripCategoriesEl.scrollTop !== prevScroll) {
+                    updateSortPosition(lastClientY);
+                  }
+                }
+              }
+              autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+            }
+
+            function enterSortMode() {
+              if (finished || isSorting) return;
+              isSorting = true;
+              closeCatActionMenu();
+              li.classList.remove('is-pressing');
+
+              initialRect = li.getBoundingClientRect();
+              placeholder = document.createElement('li');
+              placeholder.className = 'category-placeholder';
+              placeholder.dataset.catId = cat.id;
+              placeholder.style.height = initialRect.height + 'px';
+              categoryListEl.insertBefore(placeholder, li);
+
+              li.style.position = 'fixed';
+              li.style.top = initialRect.top + 'px';
+              li.style.left = initialRect.left + 'px';
+              li.style.width = initialRect.width + 'px';
+              li.style.height = initialRect.height + 'px';
+              li.style.margin = '0';
+              li.style.zIndex = '95';
+              li.style.transition = 'background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease, scale 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.25)';
+              li.classList.add('is-sorting');
+              document.body.classList.add('is-dragging-cat');
+
+              updateSortPosition(lastClientY);
+              autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+            }
+
+            const holdTimer = window.setTimeout(enterSortMode, 200);
+
+            function onPointerMove(moveEv) {
+              lastClientY = moveEv.clientY;
+              const dy = Math.abs(moveEv.clientY - startY);
+              if (!isSorting && dy > 6 && Date.now() - downTime >= 110) {
+                window.clearTimeout(holdTimer);
+                enterSortMode();
+                return;
+              }
+              if (!isSorting) return;
+              updateSortPosition(moveEv.clientY);
+            }
+
+            function onPointerEnd(endEv) {
+              if (finished) return;
+              finished = true;
+              window.clearTimeout(holdTimer);
+              if (autoScrollRaf) {
+                window.cancelAnimationFrame(autoScrollRaf);
+              }
+              window.removeEventListener('pointermove', onPointerMove);
+              window.removeEventListener('pointerup', onPointerEnd);
+              window.removeEventListener('pointercancel', onPointerEnd);
+              li.classList.remove('is-pressing');
+
+              if (isSorting && placeholder && initialRect) {
+                const targetRect = placeholder.getBoundingClientRect();
+                const settleDy = targetRect.top - initialRect.top;
+                li.classList.add('is-settling');
+                li.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), scale 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease';
+                li.style.transform = 'translate3d(0, ' + settleDy + 'px, 0)';
+                li.style.scale = '1';
+
+                let settled = false;
+                function finishSettle() {
+                  if (settled) return;
+                  settled = true;
+                  if (activeDropFinish === finishSettle) {
+                    activeDropFinish = null;
+                  }
+                  if (placeholder && placeholder.parentNode === categoryListEl) {
+                    categoryListEl.insertBefore(li, placeholder);
+                    categoryListEl.removeChild(placeholder);
+                  }
+                  li.classList.remove('is-sorting', 'is-settling');
+                  li.style.position = '';
+                  li.style.top = '';
+                  li.style.left = '';
+                  li.style.width = '';
+                  li.style.height = '';
+                  li.style.margin = '';
+                  li.style.zIndex = '';
+                  li.style.transition = '';
+                  li.style.transform = '';
+                  li.style.scale = '';
+
+                  Array.prototype.slice.call(categoryListEl.children).forEach(function (el) {
+                    el.style.transition = '';
+                    el.style.transform = '';
+                  });
+
+                  document.body.classList.remove('is-dragging-cat');
+                  syncCategoriesFromDOM();
+                  renderTasks();
+                }
+
+                activeDropFinish = finishSettle;
+                li.addEventListener('transitionend', function onTe(ev) {
+                  if (ev.target === li && ev.propertyName === 'transform') {
+                    li.removeEventListener('transitionend', onTe);
+                    finishSettle();
+                  }
+                });
+                window.setTimeout(finishSettle, 230);
+              } else if (endEv.type === 'pointerup' && Math.abs(endEv.clientY - startY) <= 8) {
+                toggleCatActionMenu(cat, dotsBtn);
+              }
+            }
+
+            window.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerEnd);
+            window.addEventListener('pointercancel', onPointerEnd);
+          });
+
+          const swatchLabel = document.createElement('label');
+          swatchLabel.className = 'color-swatch-wrap';
+          swatchLabel.style.backgroundColor = cat.color;
+          swatchLabel.title = '点击修改「' + cat.name + '」颜色';
+          swatchLabel.addEventListener('click', function (e) {
+            e.stopPropagation();
+          });
+
+          const colorInput = document.createElement('input');
+          colorInput.type = 'color';
+          colorInput.className = 'color-swatch-input';
+          colorInput.value = cat.color;
+          colorInput.setAttribute('aria-label', '修改' + cat.name + '颜色');
+          colorInput.addEventListener('input', function () {
+            cat.color = colorInput.value;
+            swatchLabel.style.backgroundColor = cat.color;
+            saveCategories();
+            renderActiveCatBadge();
+            renderTasks();
+            renderCalendar();
+          });
+          swatchLabel.appendChild(colorInput);
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'category-name-btn';
+          nameSpan.textContent = cat.name;
+
+          li.appendChild(dotsBtn);
+          li.appendChild(swatchLabel);
+          li.appendChild(nameSpan);
+
+          categoryListEl.appendChild(li);
+        });
+      }
+
+      function renderActiveCatBadge() {
+        const currentModalVal = modalCategorySelect.value;
+        modalCategorySelect.innerHTML = '';
+        categories.forEach(function (cat) {
+          const opt = document.createElement('option');
+          opt.value = cat.id;
+          opt.textContent = cat.name;
+          modalCategorySelect.appendChild(opt);
+        });
+        const targetCatId = (!taskModalOverlay.hidden && categories.some(function (c) { return c.id === currentModalVal; }))
+          ? currentModalVal
+          : getCategoryById(selectedCategoryId).id;
+        modalCategorySelect.value = targetCatId;
+        const activeCat = getCategoryById(targetCatId);
+        activeCatDot.style.backgroundColor = activeCat.color;
+      }
+
+      // Render Bottom-Left 3/4: 15-Day Strip (+7 down to +1, 0 Today in center, -1 down to -7)
+      function render15Days() {
+        days15ListEl.innerHTML = '';
+        const todayKey = getTodayKey();
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+        for (let offset = 7; offset >= -7; offset--) {
+          const dKey = shiftDateKey(todayKey, offset);
+          const dt = parseDateKey(dKey);
+          const mm = String(dt.getMonth() + 1).padStart(2, '0');
+          const dd = String(dt.getDate()).padStart(2, '0');
+
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+
+          let cls = 'day-15-btn';
+          if (offset < 0) cls += ' is-past';
+          if (offset === 0) cls += ' is-today';
+          if (dKey === currentDate) cls += ' is-selected';
+          btn.className = cls;
+
+          const leftSpan = document.createElement('span');
+          leftSpan.textContent = mm + '-' + dd;
+
+          const rightSpan = document.createElement('span');
+          rightSpan.className = 'day-15-tag';
+          rightSpan.textContent = offset === 0 ? '今日' : weekdays[dt.getDay()];
+
+          btn.appendChild(leftSpan);
+          btn.appendChild(rightSpan);
+
+          btn.addEventListener('click', function () {
+            selectDate(dKey);
+          });
+
+          li.appendChild(btn);
+          days15ListEl.appendChild(li);
+        }
+      }
+
+      let renderedDaysCount = 30;
+      let lastComposerTrigger = null;
+
+      // Render Middle 4/7 Continuous Multi-Day Stream
+      function createTaskRow(item, dateKey) {
+        const cat = getCategoryById(item.categoryId);
+        const displayTitle = item.title || item.text || '';
+        const li = document.createElement('li');
+        li.className = item.done ? 'item-row is-done' : 'item-row';
+
+        const label = document.createElement('label');
+        label.className = 'item-check-label';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'item-checkbox';
+        checkbox.checked = Boolean(item.done);
+        checkbox.addEventListener('change', function () {
+          toggleItem(dateKey, item.id, checkbox.checked);
+        });
+
+        const bodyDiv = document.createElement('div');
+        bodyDiv.className = 'item-body';
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'item-content';
+
+        const catTag = document.createElement('span');
+        catTag.className = 'item-cat-tag';
+        const dot = document.createElement('span');
+        dot.className = 'cat-dot';
+        dot.style.backgroundColor = cat.color;
+        const catText = document.createElement('span');
+        catText.textContent = cat.name;
+        catTag.appendChild(dot);
+        catTag.appendChild(catText);
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'item-text';
+        textSpan.textContent = displayTitle;
+
+        contentDiv.appendChild(catTag);
+        contentDiv.appendChild(textSpan);
+        bodyDiv.appendChild(contentDiv);
+
+        if (item.location) {
+          const locDiv = document.createElement('div');
+          locDiv.className = 'item-detail-line';
+          locDiv.textContent = '地点：' + item.location;
+          bodyDiv.appendChild(locDiv);
+        }
+
+        if (item.content) {
+          const descDiv = document.createElement('div');
+          descDiv.className = 'item-detail-content';
+          descDiv.textContent = item.content;
+          bodyDiv.appendChild(descDiv);
+        }
+
+        label.appendChild(checkbox);
+        label.appendChild(bodyDiv);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'delete-btn';
+        delBtn.textContent = '删除';
+        delBtn.setAttribute('aria-label', '删除事项：' + displayTitle);
+        delBtn.addEventListener('click', function () {
+          deleteItem(dateKey, item.id);
+        });
+
+        li.appendChild(label);
+        li.appendChild(delBtn);
+        return li;
+      }
+
+      function createDaySection(dateKey, isUpper) {
+        const section = document.createElement('section');
+        section.className = isUpper ? 'list-panel is-upper' : 'list-panel';
+        section.dataset.dateKey = dateKey;
+
+        const headerDiv = document.createElement('div');
+        headerDiv.className = 'panel-header';
+        const h2 = document.createElement('h2');
+        h2.className = 'panel-title';
+        h2.textContent = formatSectionDateHeading(dateKey);
+        headerDiv.appendChild(h2);
+        section.appendChild(headerDiv);
+
+        const items = Array.isArray(memoryStore[dateKey]) ? memoryStore[dateKey] : [];
+        if (items.length > 0) {
+          const ul = document.createElement('ul');
+          ul.className = 'item-list';
+          items.forEach(function (item) {
+            ul.appendChild(createTaskRow(item, dateKey));
+          });
+          section.appendChild(ul);
+        }
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'day-add-btn';
+        const plusSpan = document.createElement('span');
+        plusSpan.className = 'day-add-plus';
+        plusSpan.setAttribute('aria-hidden', 'true');
+        plusSpan.textContent = '+';
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = '添加任务';
+        addBtn.appendChild(plusSpan);
+        addBtn.appendChild(labelSpan);
+        addBtn.addEventListener('click', function () {
+          openComposerModal(dateKey, addBtn);
+        });
+        section.appendChild(addBtn);
+
+        return section;
+      }
+
+      function ensureRenderedRangeCoversTasks() {
+        let maxDiff = 0;
+        Object.keys(memoryStore).forEach(function (key) {
+          const arr = memoryStore[key];
+          if (Array.isArray(arr) && arr.length > 0) {
+            const diff = daysBetweenKeys(currentDate, key);
+            if (diff > maxDiff) {
+              maxDiff = diff;
+            }
+          }
+        });
+        if (maxDiff >= renderedDaysCount) {
+          renderedDaysCount = Math.min(366, maxDiff + 7);
+        }
+      }
+
+      function appendMoreDays(extraCount) {
+        if (renderedDaysCount >= 730) return;
+        const count = Math.min(extraCount, 730 - renderedDaysCount);
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < count; i++) {
+          const offset = renderedDaysCount + i;
+          const dKey = shiftDateKey(currentDate, offset);
+          frag.appendChild(createDaySection(dKey, false));
+        }
+        renderedDaysCount += count;
+        daysStreamEl.appendChild(frag);
+      }
+
+      function renderTasks() {
+        const todayKey = getTodayKey();
+        workspaceDateTitle.textContent = formatFullDateTitle(currentDate);
+        jumpTodayBtn.hidden = currentDate === todayKey;
+
+        ensureRenderedRangeCoversTasks();
+        daysStreamEl.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        for (let offset = 0; offset < renderedDaysCount; offset++) {
+          const dKey = shiftDateKey(currentDate, offset);
+          frag.appendChild(createDaySection(dKey, offset === 0));
+        }
+        daysStreamEl.appendChild(frag);
+      }
+
+      // Render Right 2/7 Monthly Calendar with Colored Dots
+      function renderCalendar() {
+        calMonthLabel.textContent = calYear + '年' + (calMonth + 1) + '月';
+        calGrid.innerHTML = '';
+
+        const firstDayOfMonth = new Date(calYear, calMonth, 1);
+        // Monday-first index: Mon=0 ... Sun=6
+        const leadingBlanks = (firstDayOfMonth.getDay() + 6) % 7;
+        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        const todayKey = getTodayKey();
+
+        for (let b = 0; b < leadingBlanks; b++) {
+          const emptyDiv = document.createElement('div');
+          emptyDiv.className = 'cal-cell-empty';
+          calGrid.appendChild(emptyDiv);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dKey = toDateKey(new Date(calYear, calMonth, d));
+          const btn = document.createElement('button');
+          btn.type = 'button';
+
+          let cls = 'cal-day-btn';
+          if (dKey === todayKey) cls += ' is-today';
+          if (dKey === currentDate) cls += ' is-selected';
+          btn.className = cls;
+          btn.setAttribute('aria-label', calYear + '年' + (calMonth + 1) + '月' + d + '日');
+
+          const numSpan = document.createElement('span');
+          numSpan.className = 'cal-day-num';
+          numSpan.textContent = String(d);
+          btn.appendChild(numSpan);
+
+          const dayItems = Array.isArray(memoryStore[dKey]) ? memoryStore[dKey] : [];
+          if (dayItems.length > 0) {
+            const presentCatIds = {};
+            dayItems.forEach(function (item) {
+              const cat = getCategoryById(item.categoryId);
+              if (cat) {
+                presentCatIds[cat.id] = true;
+              }
+            });
+            const uniqueCats = categories.filter(function (c) {
+              return Boolean(presentCatIds[c.id]);
+            });
+            if (uniqueCats.length > 0) {
+              const dotsWrap = document.createElement('div');
+              dotsWrap.className = 'cal-dots';
+              const n = uniqueCats.length;
+              const dotDiameter = 5;
+              const maxRowWidth = 22;
+              let overlapPx = 0;
+              if (n > 1) {
+                const progressiveStep = Math.max(1.4, 4.0 - (n - 2) * 0.42);
+                const fitStep = (maxRowWidth - dotDiameter) / (n - 1);
+                const step = Math.max(0.8, Math.min(progressiveStep, fitStep));
+                overlapPx = +(dotDiameter - step).toFixed(2);
+              }
+              dotsWrap.title = uniqueCats.map(function (c) { return c.name; }).join('、');
+              uniqueCats.forEach(function (cat, idx) {
+                const dotEl = document.createElement('span');
+                dotEl.className = 'cal-dot';
+                dotEl.style.backgroundColor = cat.color;
+                dotEl.style.zIndex = String(n - idx);
+                if (idx > 0 && overlapPx > 0) {
+                  dotEl.style.marginLeft = (-overlapPx) + 'px';
+                }
+                dotsWrap.appendChild(dotEl);
+              });
+              btn.appendChild(dotsWrap);
+            }
+          }
+
+          btn.addEventListener('click', function () {
+            selectDate(dKey);
+          });
+
+          calGrid.appendChild(btn);
+        }
+      }
+
+      function renderAll() {
+        renderCategories();
+        renderActiveCatBadge();
+        render15Days();
+        renderTasks();
+        renderCalendar();
+      }
+
+      function selectDate(newDateKey) {
+        if (!newDateKey) return;
+        currentDate = newDateKey;
+        renderedDaysCount = 30;
+        const dt = parseDateKey(newDateKey);
+        calYear = dt.getFullYear();
+        calMonth = dt.getMonth();
+        clearValidation();
+        render15Days();
+        renderTasks();
+        renderCalendar();
+        if (centerWorkspaceEl) {
+          centerWorkspaceEl.scrollTop = 0;
+        }
+      }
+
+      function openComposerModal(prefillDateKey, triggerEl) {
+        const targetDateKey = (typeof prefillDateKey === 'string' && prefillDateKey)
+          ? prefillDateKey
+          : currentDate;
+        lastComposerTrigger = triggerEl || openComposerBtn;
+        clearValidation();
+        taskInput.value = '';
+        taskLocationInput.value = '';
+        taskContentInput.value = '';
+        modalDateInput.value = targetDateKey;
+        renderActiveCatBadge();
+        modalCategorySelect.value = getCategoryById(selectedCategoryId).id;
+        activeCatDot.style.backgroundColor = getCategoryById(modalCategorySelect.value).color;
+        taskModalOverlay.hidden = false;
+        taskInput.focus();
+      }
+
+      function closeComposerModal() {
+        taskModalOverlay.hidden = true;
+        clearValidation();
+        if (lastComposerTrigger && document.body.contains(lastComposerTrigger)) {
+          lastComposerTrigger.focus({ preventScroll: true });
+        } else {
+          openComposerBtn.focus({ preventScroll: true });
+        }
+      }
+
+      function addItem() {
+        const text = taskInput.value.trim();
+        if (!text) {
+          showValidation('请输入事项内容后再添加。');
+          return;
+        }
+        clearValidation();
+        const chosenCatId = modalCategorySelect.value || selectedCategoryId;
+        const targetDate = modalDateInput.value || currentDate;
+        const locationVal = taskLocationInput.value.trim();
+        const contentVal = taskContentInput.value.trim();
+
+        selectedCategoryId = chosenCatId;
+        const items = getDayItems(targetDate);
+        items.push({
+          id: createId(),
+          text: text,
+          title: text,
+          done: false,
+          categoryId: chosenCatId,
+          location: locationVal,
+          content: contentVal
+        });
+        saveItems();
+        taskModalOverlay.hidden = true;
+        renderCategories();
+
+        const diff = daysBetweenKeys(currentDate, targetDate);
+        if (diff >= 0 && diff < renderedDaysCount) {
+          renderTasks();
+          renderCalendar();
+        } else if (diff >= renderedDaysCount && diff <= 365) {
+          renderedDaysCount = diff + 7;
+          renderTasks();
+          renderCalendar();
+        } else {
+          selectDate(targetDate);
+        }
+      }
+
+      function toggleItem(dateKey, id, checked) {
+        const items = getDayItems(dateKey);
+        const target = items.find(function (i) { return i.id === id; });
+        if (target) {
+          target.done = checked;
+          saveItems();
+          renderTasks();
+          renderCalendar();
+        }
+      }
+
+      function deleteItem(dateKey, id) {
+        const items = getDayItems(dateKey);
+        memoryStore[dateKey] = items.filter(function (i) { return i.id !== id; });
+        saveItems();
+        renderTasks();
+        renderCalendar();
+      }
+
+      // Category 3-Dots Delete Menu Events
+      catDeleteConfirmBtn.addEventListener('click', function () {
+        if (!activeMenuCatId || categories.length <= 1) return;
+        const targetId = activeMenuCatId;
+        closeCatActionMenu();
+        categories = categories.filter(function (c) { return c.id !== targetId; });
+        if (!categories.some(function (c) { return c.id === selectedCategoryId; })) {
+          selectedCategoryId = categories[0].id;
+        }
+        saveCategories();
+        renderAll();
+      });
+
+      document.addEventListener('pointerdown', function (e) {
+        if (!catActionMenu.hidden && !catActionMenu.contains(e.target) && !e.target.closest('.cat-dots-btn')) {
+          closeCatActionMenu();
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !catActionMenu.hidden) {
+          closeCatActionMenu();
+        }
+      });
+
+      if (stripCategoriesEl) {
+        stripCategoriesEl.addEventListener('scroll', closeCatActionMenu, { passive: true });
+      }
+      window.addEventListener('resize', closeCatActionMenu);
+
+      // Custom Category Creation Events
+      toggleCustomCatBtn.addEventListener('click', function () {
+        const willShow = customCatForm.hidden;
+        customCatForm.hidden = !willShow;
+        catErrorMsg.hidden = true;
+        if (willShow) {
+          newCatNameInput.value = '';
+          newCatNameInput.focus();
+          customCatForm.scrollIntoView({ block: 'nearest' });
+        }
+      });
+
+      newCatColorInput.addEventListener('input', function () {
+        newCatSwatchWrap.style.backgroundColor = newCatColorInput.value;
+      });
+
+      cancelCustomCatBtn.addEventListener('click', function () {
+        customCatForm.hidden = true;
+        catErrorMsg.hidden = true;
+      });
+
+      function submitCustomCategory() {
+        const name = newCatNameInput.value.trim();
+        if (!name) {
+          catErrorMsg.textContent = '请输入类型名称';
+          catErrorMsg.hidden = false;
+          newCatNameInput.focus();
+          return;
+        }
+        if (categories.some(function (c) { return c.name === name; })) {
+          catErrorMsg.textContent = '该名称已存在';
+          catErrorMsg.hidden = false;
+          newCatNameInput.focus();
+          return;
+        }
+        const newCat = {
+          id: 'cat_' + createId(),
+          name: name,
+          color: newCatColorInput.value,
+          builtin: false
+        };
+        categories.push(newCat);
+        selectedCategoryId = newCat.id;
+        saveCategories();
+        customCatForm.hidden = true;
+        catErrorMsg.hidden = true;
+        newCatNameInput.value = '';
+        renderCategories();
+        renderActiveCatBadge();
+      }
+
+      saveCustomCatBtn.addEventListener('click', submitCustomCategory);
+
+      newCatNameInput.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitCustomCategory();
+        }
+      });
+
+      // Modal & Task Composer Events
+      openComposerBtn.addEventListener('click', openComposerModal);
+      closeModalBtn.addEventListener('click', closeComposerModal);
+      cancelModalBtn.addEventListener('click', closeComposerModal);
+
+      taskModalOverlay.addEventListener('click', function (e) {
+        if (e.target === taskModalOverlay) {
+          closeComposerModal();
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !taskModalOverlay.hidden) {
+          e.preventDefault();
+          closeComposerModal();
+        }
+      });
+
+      modalCategorySelect.addEventListener('change', function () {
+        const cat = getCategoryById(modalCategorySelect.value);
+        activeCatDot.style.backgroundColor = cat.color;
+      });
+
+      addTodoBtn.addEventListener('click', function () {
+        addItem();
+      });
+
+      taskInput.addEventListener('input', function () {
+        if (validationMsg.textContent) {
+          clearValidation();
+        }
+      });
+
+      function handleSingleLineEnter(e) {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addItem();
+        }
+      }
+
+      taskInput.addEventListener('keydown', handleSingleLineEnter);
+      taskLocationInput.addEventListener('keydown', handleSingleLineEnter);
+
+      taskContentInput.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          addItem();
+        }
+      });
+
+      jumpTodayBtn.addEventListener('click', function () {
+        selectDate(getTodayKey());
+      });
+
+      prevMonthBtn.addEventListener('click', function () {
+        calMonth -= 1;
+        if (calMonth < 0) {
+          calMonth = 11;
+          calYear -= 1;
+        }
+        renderCalendar();
+      });
+
+      nextMonthBtn.addEventListener('click', function () {
+        calMonth += 1;
+        if (calMonth > 11) {
+          calMonth = 0;
+          calYear += 1;
+        }
+        renderCalendar();
+      });
+
+      if (centerWorkspaceEl) {
+        centerWorkspaceEl.addEventListener('scroll', function () {
+          if (centerWorkspaceEl.scrollTop + centerWorkspaceEl.clientHeight >= centerWorkspaceEl.scrollHeight - 280) {
+            appendMoreDays(21);
+          }
+        }, { passive: true });
+      }
+
+      window.addEventListener('scroll', function () {
+        if (window.innerWidth < 900 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 280) {
+          appendMoreDays(21);
+        }
+      }, { passive: true });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
