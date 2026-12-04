@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f1b2d">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>每日待办与已做清单</title>
+  <meta name="apple-mobile-web-app-title" content="ToDoList">
+  <title>ToDoList</title>
   <style>
     :root {
       color-scheme: dark;
@@ -307,7 +308,7 @@
     /* Floating Popover Menu for Category 3-Dots Click */
     .cat-action-menu {
       position: fixed;
-      z-index: 120;
+      z-index: 140;
       min-width: 124px;
       padding: 4px;
       background: var(--surface);
@@ -747,7 +748,7 @@
       flex-shrink: 0;
     }
 
-    /* ================= Modals (Task Creation & Cloud Sync Settings) ================= */
+    /* ================= Modals (Task Creation, Category Popup & Cloud Sync) ================= */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -757,6 +758,10 @@
       justify-content: center;
       padding: 16px;
       z-index: 100;
+    }
+
+    .modal-overlay-cat {
+      z-index: 105;
     }
 
     .modal-overlay[hidden] {
@@ -777,6 +782,12 @@
       flex-direction: column;
       gap: 14px;
       scrollbar-width: none;
+    }
+
+    .modal-dialog-compact {
+      max-width: 360px;
+      padding: 16px 18px;
+      gap: 12px;
     }
 
     .modal-dialog::-webkit-scrollbar {
@@ -983,6 +994,59 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+    }
+
+    /* Mobile Category Popup Editor List & Inline Inputs */
+    .mob-cat-list-wrap {
+      max-height: 240px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .mob-cat-list-wrap::-webkit-scrollbar {
+      display: none;
+    }
+
+    .mob-cat-name-input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      font: inherit;
+      font-size: 15px;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 5px 7px;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .mob-cat-name-input:focus {
+      outline: none;
+      background: #0d1829;
+      border-color: var(--accent);
+    }
+
+    .mob-cat-add-box {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .mob-cat-add-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mob-cat-add-swatch {
+      width: 22px;
+      height: 22px;
     }
 
     /* Continuous Multi-Day Stream Sections */
@@ -1446,9 +1510,11 @@
 
     /* =====================================================================
      * 手机端差异化布局与底部双标签页（Bottom Tab Bar）样式（< 900px 生效）
-     * - 电脑端（>= 900px）隐藏手机端底部导航栏与日历单日筛选面板，保持左中右三栏
-     * - 手机端（< 900px）转换为底部双 Tab：【待办流】与【日历视图】，并放大触控防误触区域
+     * - 电脑端（>= 900px）隐藏手机端组件，保持左中右三栏
+     * - 手机端（< 900px）隐藏原有展开的左侧栏，将「待办类型」收起为顶部紧凑横条，
+     *   点击横条弹出小框填写新增或修改已有类型；底部采用【待办流】与【日历视图】双 Tab
      * ===================================================================== */
+    .mobile-cat-bar,
     .mobile-tab-bar,
     .mobile-cal-day-panel {
       display: none;
@@ -1462,19 +1528,84 @@
         padding-bottom: calc(var(--mobile-tabbar-h) + env(safe-area-inset-bottom, 0px));
       }
 
-      /* 手机端隐藏桌面端左侧十五日竖条（由 Tab 2【日历视图】承担按日查看） */
-      .strip-days-wrap {
+      /* 手机端完全隐藏原有的左侧边栏，待办类型改为顶部紧凑横条 */
+      .left-strip {
+        display: none !important;
+      }
+
+      /* 手机端顶部「待办类型」横条（仅在 Tab 1【待办流】显示） */
+      body[data-mobile-tab="stream"] .mobile-cat-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        padding: 9px 16px;
+        background: var(--sidebar-bg);
+        border-bottom: 1px solid var(--border);
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .mobile-cat-bar:active {
+        background: var(--surface-subtle);
+      }
+
+      .mobile-cat-bar:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+
+      .mobile-cat-bar-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .mobile-cat-bar-chips {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+
+      .mobile-cat-bar-chips::-webkit-scrollbar {
         display: none;
       }
 
-      /* Tab 1【待办流】激活时：展示顶部分类栏 + 待办流，隐藏日历视图 */
-      body[data-mobile-tab="stream"] .left-strip {
-        display: flex;
+      .mobile-cat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(15, 27, 45, 0.65);
+        border: 1px solid var(--border-strong);
+        color: var(--ink-secondary);
+        font-size: 12px;
+        white-space: nowrap;
+        flex-shrink: 0;
       }
 
+      .mobile-cat-bar-action {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      /* Tab 1【待办流】激活时：展示顶部横条 + 待办流，隐藏日历视图 */
       body[data-mobile-tab="stream"] .center-workspace {
         display: flex;
-        padding: 20px 16px 32px;
+        padding: 18px 16px 32px;
         gap: 18px;
       }
 
@@ -1482,8 +1613,8 @@
         display: none;
       }
 
-      /* Tab 2【日历视图】激活时：隐藏分类栏与多日流，专门展示月度日历 + 当天筛选待办 */
-      body[data-mobile-tab="calendar"] .left-strip,
+      /* Tab 2【日历视图】激活时：隐藏顶部横条与多日流，专门展示月度日历 + 当天筛选待办 */
+      body[data-mobile-tab="calendar"] .mobile-cat-bar,
       body[data-mobile-tab="calendar"] .center-workspace {
         display: none;
       }
@@ -1514,18 +1645,8 @@
       }
 
       /* 手机端单手触控与防误触尺寸优化 */
-      .strip-categories {
-        padding: 12px 14px;
-        max-height: 210px;
-      }
-
-      .btn-ghost-xs {
-        padding: 6px 10px;
-        font-size: 13px;
-      }
-
       .category-item {
-        min-height: 40px;
+        min-height: 42px;
         padding: 6px 8px 6px 4px;
         gap: 8px;
       }
@@ -1536,12 +1657,8 @@
       }
 
       .color-swatch-wrap {
-        width: 16px;
-        height: 16px;
-      }
-
-      .category-name-btn {
-        font-size: 14px;
+        width: 18px;
+        height: 18px;
       }
 
       .workspace-title {
@@ -1613,7 +1730,8 @@
       .task-input,
       .modal-select,
       .modal-textarea,
-      .custom-cat-input {
+      .custom-cat-input,
+      .mob-cat-name-input {
         font-size: 16px;
       }
 
@@ -1666,10 +1784,17 @@
       }
     }
   </style>
-<style data-link-removed-style>a[data-link-removed],a[href*="zPythonSafez"]:not([onclick]){pointer-events:none!important;cursor:default!important;opacity:.6}</style></head>
+</head>
 <body data-mobile-tab="stream">
   <div class="app-shell">
-    <!-- Left 1/7 Vertical Strip -->
+    <!-- 手机端专属：收起后的「待办类型」顶部紧凑横条，点击弹出小框填写或修改 -->
+    <div id="mobileCatBar" class="mobile-cat-bar" role="button" tabindex="0" aria-label="点击填写或修改待办类型">
+      <span class="mobile-cat-bar-title">待办类型</span>
+      <div id="mobileCatBarChips" class="mobile-cat-bar-chips"></div>
+      <span class="mobile-cat-bar-action">填写 / 修改 ›</span>
+    </div>
+
+    <!-- Desktop Left 1/7 Vertical Strip -->
     <aside class="left-strip" aria-label="分类与十五日导航">
       <!-- Top 1/4: Category & Color Selection -->
       <section class="strip-categories" aria-labelledby="catSectionHeading">
@@ -1780,6 +1905,34 @@
     <button type="button" id="catDeleteConfirmBtn" class="cat-action-delete" role="menuitem"></button>
   </div>
 
+  <!-- 手机端点击顶部「待办类型」横条弹出的小框（支持修改名称/颜色/排序/删除 与 填写新增） -->
+  <div id="mobileCatModalOverlay" class="modal-overlay modal-overlay-cat" hidden>
+    <div class="modal-dialog modal-dialog-compact" role="dialog" aria-modal="true" aria-labelledby="mobileCatModalTitle">
+      <div class="modal-header">
+        <h2 id="mobileCatModalTitle" class="modal-title">待办类型</h2>
+        <button type="button" id="closeMobileCatModalBtn" class="modal-close-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint">点击名称或圆点即可修改；轻点左侧三点可删除，长按三点可上下拖动排序。</p>
+        <div id="mobileCatListWrap" class="mob-cat-list-wrap">
+          <ul id="mobileCatModalList" class="category-list"></ul>
+        </div>
+
+        <div class="mob-cat-add-box">
+          <label for="mobNewCatNameInput" class="modal-label">新增待办类型</label>
+          <div class="mob-cat-add-row">
+            <label class="color-swatch-wrap mob-cat-add-swatch" id="mobNewCatSwatchWrap" title="选择颜色">
+              <input type="color" id="mobNewCatColorInput" class="color-swatch-input" value="#38bdf8" aria-label="新类型颜色">
+            </label>
+            <input type="text" id="mobNewCatNameInput" class="task-input" placeholder="填写新类型名称…" maxlength="12" autocomplete="off">
+            <button type="button" id="mobSaveNewCatBtn" class="btn btn-primary">添加</button>
+          </div>
+          <p id="mobCatErrorMsg" class="cat-error" hidden></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Task Creation Modal -->
   <div id="taskModalOverlay" class="modal-overlay" hidden>
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="composerLabel">
@@ -1856,9 +2009,9 @@
           <div class="modal-select-wrap">
             <select id="syncModeSelect" class="modal-select">
               <option value="none">仅本地存储（localStorage，不联网）</option>
-              <option value="gist">GitHub Gist（个人私有 Gist，推荐）</option>
               <option value="rest">REST API JSON（Cloudflare KV / JSONBin 等）</option>
               <option value="webdav">WebDAV（支持 CORS 的私有云盘文件）</option>
+              <option value="gist">GitHub Gist（需填写 Gist API 地址与 Token）</option>
             </select>
           </div>
           <p class="modal-hint">密钥仅保存在你当前设备的本地浏览器中，直接与所填云端地址加密通信。</p>
@@ -1866,7 +2019,9 @@
 
         <!-- GitHub Gist Fields -->
         <div id="syncGistFields" class="modal-field" hidden>
-          <label for="gistTokenInput" class="modal-label">GitHub Personal Access Token（需勾选 gist 权限）</label>
+          <label for="gistApiBaseInput" class="modal-label">GitHub Gists API 地址</label>
+          <input type="url" id="gistApiBaseInput" class="task-input" placeholder="输入 GitHub Gists API 基础地址" autocomplete="off">
+          <label for="gistTokenInput" class="modal-label" style="margin-top:6px;">GitHub Personal Access Token（需勾选 gist 权限）</label>
           <input type="password" id="gistTokenInput" class="task-input" placeholder="ghp_... 或 github_pat_..." autocomplete="off">
           <label for="gistIdInput" class="modal-label" style="margin-top:6px;">Gist ID（首次留空保存将自动创建私有 Gist）</label>
           <input type="text" id="gistIdInput" class="task-input" placeholder="如：a1b2c3d4e5f6...（在另一台设备填入同一 ID）" autocomplete="off">
@@ -1875,7 +2030,7 @@
         <!-- REST API JSON Fields -->
         <div id="syncRestFields" class="modal-field" hidden>
           <label for="restUrlInput" class="modal-label">JSON 接口完整 URL（GET 拉取 / PUT 或 POST 上传）</label>
-          <input type="url" id="restUrlInput" class="task-input" placeholder="about:invalid#zPythonSafez 或自定义接口" autocomplete="off">
+          <input type="url" id="restUrlInput" class="task-input" placeholder="输入你的云端 Worker 或 JSON 接口完整网址" autocomplete="off">
           <div class="modal-row-2col" style="margin-top:6px;">
             <div class="modal-field">
               <label for="restHeaderNameInput" class="modal-label">鉴权 Header 名称（选填）</label>
@@ -1892,13 +2047,13 @@
             </div>
           </div>
           <label for="restTokenInput" class="modal-label" style="margin-top:6px;">鉴权密钥 / Token 值（选填）</label>
-          <input type="password" id="restTokenInput" class="task-input" placeholder="如 Bearer xxx 或密钥文本" autocomplete="off">
+          <input type="password" id="restTokenInput" class="task-input" placeholder="如 Bearer 你的密码" autocomplete="off">
         </div>
 
         <!-- WebDAV Fields -->
         <div id="syncWebdavFields" class="modal-field" hidden>
           <label for="webdavUrlInput" class="modal-label">WebDAV JSON 文件完整地址</label>
-          <input type="url" id="webdavUrlInput" class="task-input" placeholder="about:invalid#zPythonSafez" autocomplete="off">
+          <input type="url" id="webdavUrlInput" class="task-input" placeholder="输入完整的 WebDAV JSON 文件网址" autocomplete="off">
           <div class="modal-row-2col" style="margin-top:6px;">
             <div class="modal-field">
               <label for="webdavUserInput" class="modal-label">用户名</label>
@@ -1947,6 +2102,7 @@
       };
       let syncConfig = {
         mode: 'none',
+        gistApiBase: '',
         gistToken: '',
         gistId: '',
         restUrl: '',
@@ -2089,6 +2245,18 @@
       }
 
       // DOM elements
+      const mobileCatBar = document.getElementById('mobileCatBar');
+      const mobileCatBarChips = document.getElementById('mobileCatBarChips');
+      const mobileCatModalOverlay = document.getElementById('mobileCatModalOverlay');
+      const closeMobileCatModalBtn = document.getElementById('closeMobileCatModalBtn');
+      const mobileCatListWrap = document.getElementById('mobileCatListWrap');
+      const mobileCatModalList = document.getElementById('mobileCatModalList');
+      const mobNewCatSwatchWrap = document.getElementById('mobNewCatSwatchWrap');
+      const mobNewCatColorInput = document.getElementById('mobNewCatColorInput');
+      const mobNewCatNameInput = document.getElementById('mobNewCatNameInput');
+      const mobSaveNewCatBtn = document.getElementById('mobSaveNewCatBtn');
+      const mobCatErrorMsg = document.getElementById('mobCatErrorMsg');
+
       const stripCategoriesEl = document.querySelector('.strip-categories');
       const categoryListEl = document.getElementById('categoryList');
       const toggleCustomCatBtn = document.getElementById('toggleCustomCatBtn');
@@ -2138,6 +2306,7 @@
       const cancelSyncModalBtn = document.getElementById('cancelSyncModalBtn');
       const syncModeSelect = document.getElementById('syncModeSelect');
       const syncGistFields = document.getElementById('syncGistFields');
+      const gistApiBaseInput = document.getElementById('gistApiBaseInput');
       const gistTokenInput = document.getElementById('gistTokenInput');
       const gistIdInput = document.getElementById('gistIdInput');
       const syncRestFields = document.getElementById('syncRestFields');
@@ -2164,12 +2333,13 @@
         : categories[0].id;
 
       newCatSwatchWrap.style.backgroundColor = newCatColorInput.value;
+      mobNewCatSwatchWrap.style.backgroundColor = mobNewCatColorInput.value;
 
       /* ===================================================================
        * 手机端 Tab 切换逻辑（< 900px 底部固定双标签导航：【待办流】/【日历视图】）
        * - 通过设置 body[data-mobile-tab="stream" | "calendar"] 配合 CSS Media Queries
        *   在手机端无卡顿切换视图；桌面端（>= 900px）自动保持左中右三栏并排展示。
-       * - 在手机端【日历视图】中点击任意日期，会在日历正下方实时筛选展示该日待办任务。
+       * - 手机端顶部「待办类型」收起为单行横条，点击横条弹出小框填写或修改。
        * =================================================================== */
       let activeMobileTab = 'stream';
 
@@ -2195,8 +2365,35 @@
         renderMobileCalendarDayTasks();
       });
 
+      function openMobileCatModal() {
+        mobCatErrorMsg.hidden = true;
+        mobNewCatNameInput.value = '';
+        renderCategories();
+        mobileCatModalOverlay.hidden = false;
+      }
+
+      function closeMobileCatModal() {
+        closeCatActionMenu();
+        mobileCatModalOverlay.hidden = true;
+        mobCatErrorMsg.hidden = true;
+      }
+
+      mobileCatBar.addEventListener('click', openMobileCatModal);
+      mobileCatBar.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openMobileCatModal();
+        }
+      });
+      closeMobileCatModalBtn.addEventListener('click', closeMobileCatModal);
+      mobileCatModalOverlay.addEventListener('click', function (e) {
+        if (e.target === mobileCatModalOverlay) {
+          closeMobileCatModal();
+        }
+      });
+
       /* ===================================================================
-       * 云同步接口对接与多端无冲突合并逻辑（GitHub Gist / REST API JSON / WebDAV）
+       * 云同步接口对接与多端无冲突合并逻辑（REST API JSON / WebDAV / GitHub Gist）
        * - 未配置云同步时自动退化为纯 localStorage 本地存储，零网络请求。
        * - 配置后：启动与切回前台时自动拉取（Pull）云端数据并按时间戳 + 删除墓碑与本地合并；
        *   每次新增、勾选、删除或调整分类后自动防抖异步上传（Push）最新数据到云端。
@@ -2206,7 +2403,7 @@
 
       function isCloudConfigured(cfg) {
         if (!cfg || cfg.mode === 'none') return false;
-        if (cfg.mode === 'gist') return Boolean(cfg.gistToken.trim());
+        if (cfg.mode === 'gist') return Boolean((cfg.gistApiBase || '').trim() && cfg.gistToken.trim());
         if (cfg.mode === 'rest') return Boolean(cfg.restUrl.trim());
         if (cfg.mode === 'webdav') return Boolean(cfg.webdavUrl.trim());
         return false;
@@ -2228,7 +2425,6 @@
       }
 
       function buildLocalSyncPayload() {
-        // 清理空日期数组，保持云端 JSON 紧凑干净
         const cleanItems = {};
         Object.keys(memoryStore).forEach(function (dKey) {
           if (Array.isArray(memoryStore[dKey]) && memoryStore[dKey].length > 0) {
@@ -2245,7 +2441,6 @@
         };
       }
 
-      // 将云端数据与本地数据按条目级 updatedAt 与 deletedIds 墓碑双向合并，避免多端互相覆盖
       function mergeRemotePayloadWithLocal(remote) {
         if (!remote || typeof remote !== 'object') return false;
         let localNeedsPushAfterMerge = false;
@@ -2302,7 +2497,7 @@
           syncMeta.categoriesUpdatedAt = Math.max(lCatTime, rCatTime);
         }
 
-        // 3. 按事项 ID 合并所有日期下的待办事项（同时处理同一事项跨设备状态更新）
+        // 3. 按事项 ID 合并所有日期下的待办事项
         const itemMap = {};
         function ingestItemsMap(sourceItems, isRemoteSource) {
           if (!sourceItems || typeof sourceItems !== 'object') return;
@@ -2334,7 +2529,6 @@
         const localCountBefore = Object.keys(itemMap).length;
         ingestItemsMap(remote.items, true);
 
-        // 检查本地是否有远端尚未包含的新增事项
         const remoteIds = {};
         if (remote.items && typeof remote.items === 'object') {
           Object.keys(remote.items).forEach(function (dKey) {
@@ -2385,12 +2579,13 @@
       // 从配置的云端接口拉取 JSON 数据（Pull）
       async function fetchCloudData(cfg) {
         if (cfg.mode === 'gist') {
+          const base = cfg.gistApiBase.trim().replace(/\/+$/, '');
           const token = cfg.gistToken.trim();
           const gistId = cfg.gistId.trim();
           if (!gistId) {
-            return null; // 首次尚未生成 Gist ID，直接进入创建与上传流程
+            return null;
           }
-          const res = await window.fetch('about:invalid#zPythonSafez' + encodeURIComponent(gistId), {
+          const res = await window.fetch(base + '/' + encodeURIComponent(gistId), {
             method: 'GET',
             headers: {
               'Accept': 'application/vnd.github+json',
@@ -2431,7 +2626,6 @@
           const text = await res.text();
           if (!text.trim()) return null;
           const json = JSON.parse(text);
-          // 自动兼容 JSONBin v3 的 { record: {...} } 包装结构与直接 JSON 结构
           return (json && typeof json.record === 'object' && json.record !== null && (json.record.items || json.record.categories))
             ? json.record
             : json;
@@ -2463,13 +2657,14 @@
         const bodyStr = JSON.stringify(payload);
 
         if (cfg.mode === 'gist') {
+          const base = cfg.gistApiBase.trim().replace(/\/+$/, '');
           const token = cfg.gistToken.trim();
           const gistId = cfg.gistId.trim();
           const filesPayload = {};
           filesPayload[GIST_FILENAME] = { content: JSON.stringify(payload, null, 2) };
 
           if (!gistId) {
-            const createRes = await window.fetch('about:invalid#zPythonSafez', {
+            const createRes = await window.fetch(base, {
               method: 'POST',
               headers: {
                 'Accept': 'application/vnd.github+json',
@@ -2477,7 +2672,7 @@
                 'Authorization': 'Bearer ' + token
               },
               body: JSON.stringify({
-                description: 'Daily Todo List Cloud Sync Data',
+                description: 'ToDoList Cloud Sync Data',
                 public: false,
                 files: filesPayload
               })
@@ -2494,7 +2689,7 @@
             return;
           }
 
-          const patchRes = await window.fetch('about:invalid#zPythonSafez' + encodeURIComponent(gistId), {
+          const patchRes = await window.fetch(base + '/' + encodeURIComponent(gistId), {
             method: 'PATCH',
             headers: {
               'Accept': 'application/vnd.github+json',
@@ -2552,7 +2747,6 @@
         return hh + ':' + mm + ':' + ss;
       }
 
-      // 启动时或手动触发：拉取云端数据 -> 与本地双向合并 -> 若本地有新改动则回推云端
       async function pullAndMergeCloud(forcePushAfter) {
         if (!isCloudConfigured(syncConfig)) {
           setSyncUIState('local', '当前状态：仅使用浏览器本地存储（localStorage）。', '');
@@ -2588,7 +2782,6 @@
         }
       }
 
-      // 每次新增、修改、勾选、删除后防抖异步推送最新数据到云端
       function scheduleCloudPush() {
         if (!isCloudConfigured(syncConfig)) return;
         window.clearTimeout(pushDebounceTimer);
@@ -2670,9 +2863,9 @@
 
       let activeDropFinish = null;
 
-      function syncCategoriesFromDOM() {
-        const hasPlaceholder = Boolean(categoryListEl.querySelector('.category-placeholder'));
-        const orderedIds = Array.prototype.slice.call(categoryListEl.children)
+      function syncCategoriesFromListEl(listEl) {
+        const hasPlaceholder = Boolean(listEl.querySelector('.category-placeholder'));
+        const orderedIds = Array.prototype.slice.call(listEl.children)
           .filter(function (el) {
             return hasPlaceholder ? !el.classList.contains('is-sorting') : true;
           })
@@ -2690,6 +2883,7 @@
           syncMeta.categoriesUpdatedAt = Date.now();
           saveCategories();
           saveSyncMeta();
+          renderMobileCatBarChips();
           renderActiveCatBadge();
           renderCalendar();
           scheduleCloudPush();
@@ -2712,8 +2906,8 @@
         return cur;
       }
 
-      function animatePlaceholderSwap(excludeLi, performDOMMove) {
-        const siblings = Array.prototype.slice.call(categoryListEl.children).filter(function (el) {
+      function animatePlaceholderSwap(listEl, excludeLi, performDOMMove) {
+        const siblings = Array.prototype.slice.call(listEl.children).filter(function (el) {
           return el !== excludeLi && !el.classList.contains('category-placeholder');
         });
         const firstTops = new Map();
@@ -2739,7 +2933,7 @@
         });
 
         if (movedEls.length > 0) {
-          void categoryListEl.offsetHeight;
+          void listEl.offsetHeight;
           movedEls.forEach(function (el) {
             el.style.transition = 'transform 230ms cubic-bezier(0.22, 1, 0.36, 1)';
             el.style.transform = 'translate3d(0, 0, 0)';
@@ -2747,236 +2941,261 @@
         }
       }
 
-      // Render Top-Left 1/4 Categories & Color pickers
+      // 通用绑定：分类三点图标轻点弹出删除菜单 + 长按三段式丝滑拖拽排序（桌面栏与手机弹窗共用）
+      function bindCategoryDotsSortAndMenu(dotsBtn, li, cat, listEl, scrollWrapEl) {
+        dotsBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (e.detail === 0) {
+            toggleCatActionMenu(cat, dotsBtn);
+          }
+        });
+
+        dotsBtn.addEventListener('pointerdown', function (e) {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          e.preventDefault();
+
+          if (activeDropFinish) {
+            activeDropFinish();
+          }
+
+          let isSorting = false;
+          let finished = false;
+          const startY = e.clientY;
+          let lastClientY = e.clientY;
+          const downTime = Date.now();
+          let initialRect = null;
+          let placeholder = null;
+          let autoScrollRaf = 0;
+
+          li.classList.add('is-pressing');
+
+          function updateSortPosition(clientY) {
+            if (!isSorting || !initialRect || !placeholder) return;
+            const listRect = listEl.getBoundingClientRect();
+            const scRect = scrollWrapEl ? scrollWrapEl.getBoundingClientRect() : listRect;
+            const rawTop = initialRect.top + (clientY - startY);
+            const minTop = Math.max(scRect.top - 4, listRect.top - 4);
+            const maxTop = Math.min(scRect.bottom + 4, listRect.bottom + 4) - initialRect.height;
+            const clampedTop = maxTop >= minTop
+              ? Math.max(minTop, Math.min(maxTop, rawTop))
+              : rawTop;
+            const deltaY = clampedTop - initialRect.top;
+            li.style.transform = 'translate3d(0, ' + deltaY + 'px, 0)';
+
+            const draggedCenterY = clampedTop + initialRect.height / 2;
+            const listRectTop = listRect.top;
+
+            let targetMove = null;
+            let prevSib = getPrevFlowSibling(placeholder, li);
+            while (prevSib) {
+              const prevMid = listRectTop + prevSib.offsetTop + prevSib.offsetHeight / 2;
+              if (draggedCenterY < prevMid) {
+                const capturedPrev = prevSib;
+                targetMove = function () {
+                  listEl.insertBefore(placeholder, capturedPrev);
+                };
+                prevSib = getPrevFlowSibling(prevSib, li);
+              } else {
+                break;
+              }
+            }
+
+            if (!targetMove) {
+              let nextSib = getNextFlowSibling(placeholder, li);
+              while (nextSib) {
+                const nextMid = listRectTop + nextSib.offsetTop + nextSib.offsetHeight / 2;
+                if (draggedCenterY > nextMid) {
+                  const capturedNext = nextSib;
+                  targetMove = function () {
+                    const refAfter = getNextFlowSibling(capturedNext, li);
+                    listEl.insertBefore(placeholder, refAfter);
+                  };
+                  nextSib = getNextFlowSibling(nextSib, li);
+                } else {
+                  break;
+                }
+              }
+            }
+
+            if (targetMove) {
+              animatePlaceholderSwap(listEl, li, targetMove);
+              syncCategoriesFromListEl(listEl);
+            }
+          }
+
+          function runAutoScroll() {
+            if (!isSorting || finished) return;
+            if (scrollWrapEl) {
+              const scRect = scrollWrapEl.getBoundingClientRect();
+              let scrollDelta = 0;
+              if (lastClientY < scRect.top + 24) {
+                scrollDelta = -4;
+              } else if (lastClientY > scRect.bottom - 24) {
+                scrollDelta = 4;
+              }
+              if (scrollDelta !== 0) {
+                const prevScroll = scrollWrapEl.scrollTop;
+                scrollWrapEl.scrollTop += scrollDelta;
+                if (scrollWrapEl.scrollTop !== prevScroll) {
+                  updateSortPosition(lastClientY);
+                }
+              }
+            }
+            autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+          }
+
+          function enterSortMode() {
+            if (finished || isSorting) return;
+            isSorting = true;
+            closeCatActionMenu();
+            li.classList.remove('is-pressing');
+
+            initialRect = li.getBoundingClientRect();
+            placeholder = document.createElement('li');
+            placeholder.className = 'category-placeholder';
+            placeholder.dataset.catId = cat.id;
+            placeholder.style.height = initialRect.height + 'px';
+            listEl.insertBefore(placeholder, li);
+
+            li.style.position = 'fixed';
+            li.style.top = initialRect.top + 'px';
+            li.style.left = initialRect.left + 'px';
+            li.style.width = initialRect.width + 'px';
+            li.style.height = initialRect.height + 'px';
+            li.style.margin = '0';
+            li.style.zIndex = '130';
+            li.style.transition = 'background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease, scale 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.25)';
+            li.classList.add('is-sorting');
+            document.body.classList.add('is-dragging-cat');
+
+            updateSortPosition(lastClientY);
+            autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
+          }
+
+          const holdTimer = window.setTimeout(enterSortMode, 200);
+
+          function onPointerMove(moveEv) {
+            lastClientY = moveEv.clientY;
+            const dy = Math.abs(moveEv.clientY - startY);
+            if (!isSorting && dy > 6 && Date.now() - downTime >= 110) {
+              window.clearTimeout(holdTimer);
+              enterSortMode();
+              return;
+            }
+            if (!isSorting) return;
+            updateSortPosition(moveEv.clientY);
+          }
+
+          function onPointerEnd(endEv) {
+            if (finished) return;
+            finished = true;
+            window.clearTimeout(holdTimer);
+            if (autoScrollRaf) {
+              window.cancelAnimationFrame(autoScrollRaf);
+            }
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerEnd);
+            window.removeEventListener('pointercancel', onPointerEnd);
+            li.classList.remove('is-pressing');
+
+            if (isSorting && placeholder && initialRect) {
+              const targetRect = placeholder.getBoundingClientRect();
+              const settleDy = targetRect.top - initialRect.top;
+              li.classList.add('is-settling');
+              li.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), scale 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease';
+              li.style.transform = 'translate3d(0, ' + settleDy + 'px, 0)';
+              li.style.scale = '1';
+
+              let settled = false;
+              function finishSettle() {
+                if (settled) return;
+                settled = true;
+                if (activeDropFinish === finishSettle) {
+                  activeDropFinish = null;
+                }
+                if (placeholder && placeholder.parentNode === listEl) {
+                  listEl.insertBefore(li, placeholder);
+                  listEl.removeChild(placeholder);
+                }
+                li.classList.remove('is-sorting', 'is-settling');
+                li.style.position = '';
+                li.style.top = '';
+                li.style.left = '';
+                li.style.width = '';
+                li.style.height = '';
+                li.style.margin = '';
+                li.style.zIndex = '';
+                li.style.transition = '';
+                li.style.transform = '';
+                li.style.scale = '';
+
+                Array.prototype.slice.call(listEl.children).forEach(function (el) {
+                  el.style.transition = '';
+                  el.style.transform = '';
+                });
+
+                document.body.classList.remove('is-dragging-cat');
+                syncCategoriesFromListEl(listEl);
+                renderCategories();
+                renderTasks();
+              }
+
+              activeDropFinish = finishSettle;
+              li.addEventListener('transitionend', function onTe(ev) {
+                if (ev.target === li && ev.propertyName === 'transform') {
+                  li.removeEventListener('transitionend', onTe);
+                  finishSettle();
+                }
+              });
+              window.setTimeout(finishSettle, 230);
+            } else if (endEv.type === 'pointerup' && Math.abs(endEv.clientY - startY) <= 8) {
+              toggleCatActionMenu(cat, dotsBtn);
+            }
+          }
+
+          window.addEventListener('pointermove', onPointerMove);
+          window.addEventListener('pointerup', onPointerEnd);
+          window.addEventListener('pointercancel', onPointerEnd);
+        });
+      }
+
+      // 渲染手机端顶部「待办类型」横条上的精简色标胶囊预览
+      function renderMobileCatBarChips() {
+        if (!mobileCatBarChips) return;
+        mobileCatBarChips.innerHTML = '';
+        categories.forEach(function (cat) {
+          const chip = document.createElement('span');
+          chip.className = 'mobile-cat-chip';
+          const dot = document.createElement('span');
+          dot.className = 'cat-dot';
+          dot.style.backgroundColor = cat.color;
+          const text = document.createElement('span');
+          text.textContent = cat.name;
+          chip.appendChild(dot);
+          chip.appendChild(text);
+          mobileCatBarChips.appendChild(chip);
+        });
+      }
+
+      // 渲染桌面端左侧分类栏 + 手机端弹窗小框分类列表（支持直接修改名称/颜色/排序/删除）
       function renderCategories() {
         categoryListEl.innerHTML = '';
+        mobileCatModalList.innerHTML = '';
+
         categories.forEach(function (cat) {
+          // 1. 桌面端分类行
           const li = document.createElement('li');
           li.className = 'category-item';
           li.dataset.catId = cat.id;
 
-          // Left 3 vertical dots: click to show delete menu, long-press to drag-reorder with animation
           const dotsBtn = document.createElement('button');
           dotsBtn.type = 'button';
           dotsBtn.className = 'cat-dots-btn';
           dotsBtn.title = '点击删除 / 长按拖动排序';
           dotsBtn.setAttribute('aria-label', '操作或排序：' + cat.name);
           dotsBtn.innerHTML = '<svg class="cat-dots-icon" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><circle cx="6" cy="2.5" r="1.3"></circle><circle cx="6" cy="7" r="1.3"></circle><circle cx="6" cy="11.5" r="1.3"></circle></svg>';
-
-          dotsBtn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            if (e.detail === 0) {
-              toggleCatActionMenu(cat, dotsBtn);
-            }
-          });
-
-          dotsBtn.addEventListener('pointerdown', function (e) {
-            if (e.button !== 0) return;
-            e.stopPropagation();
-            e.preventDefault();
-
-            if (activeDropFinish) {
-              activeDropFinish();
-            }
-
-            let isSorting = false;
-            let finished = false;
-            const startY = e.clientY;
-            let lastClientY = e.clientY;
-            const downTime = Date.now();
-            let initialRect = null;
-            let placeholder = null;
-            let autoScrollRaf = 0;
-
-            li.classList.add('is-pressing');
-
-            function updateSortPosition(clientY) {
-              if (!isSorting || !initialRect || !placeholder) return;
-              const listRect = categoryListEl.getBoundingClientRect();
-              const scRect = stripCategoriesEl ? stripCategoriesEl.getBoundingClientRect() : listRect;
-              const rawTop = initialRect.top + (clientY - startY);
-              const minTop = Math.max(scRect.top - 4, listRect.top - 4);
-              const maxTop = Math.min(scRect.bottom + 4, listRect.bottom + 4) - initialRect.height;
-              const clampedTop = maxTop >= minTop
-                ? Math.max(minTop, Math.min(maxTop, rawTop))
-                : rawTop;
-              const deltaY = clampedTop - initialRect.top;
-              li.style.transform = 'translate3d(0, ' + deltaY + 'px, 0)';
-
-              const draggedCenterY = clampedTop + initialRect.height / 2;
-              const listRectTop = listRect.top;
-
-              let targetMove = null;
-              let prevSib = getPrevFlowSibling(placeholder, li);
-              while (prevSib) {
-                const prevMid = listRectTop + prevSib.offsetTop + prevSib.offsetHeight / 2;
-                if (draggedCenterY < prevMid) {
-                  const capturedPrev = prevSib;
-                  targetMove = function () {
-                    categoryListEl.insertBefore(placeholder, capturedPrev);
-                  };
-                  prevSib = getPrevFlowSibling(prevSib, li);
-                } else {
-                  break;
-                }
-              }
-
-              if (!targetMove) {
-                let nextSib = getNextFlowSibling(placeholder, li);
-                while (nextSib) {
-                  const nextMid = listRectTop + nextSib.offsetTop + nextSib.offsetHeight / 2;
-                  if (draggedCenterY > nextMid) {
-                    const capturedNext = nextSib;
-                    targetMove = function () {
-                      const refAfter = getNextFlowSibling(capturedNext, li);
-                      categoryListEl.insertBefore(placeholder, refAfter);
-                    };
-                    nextSib = getNextFlowSibling(nextSib, li);
-                  } else {
-                    break;
-                  }
-                }
-              }
-
-              if (targetMove) {
-                animatePlaceholderSwap(li, targetMove);
-                syncCategoriesFromDOM();
-              }
-            }
-
-            function runAutoScroll() {
-              if (!isSorting || finished) return;
-              if (stripCategoriesEl) {
-                const scRect = stripCategoriesEl.getBoundingClientRect();
-                let scrollDelta = 0;
-                if (lastClientY < scRect.top + 24) {
-                  scrollDelta = -4;
-                } else if (lastClientY > scRect.bottom - 24) {
-                  scrollDelta = 4;
-                }
-                if (scrollDelta !== 0) {
-                  const prevScroll = stripCategoriesEl.scrollTop;
-                  stripCategoriesEl.scrollTop += scrollDelta;
-                  if (stripCategoriesEl.scrollTop !== prevScroll) {
-                    updateSortPosition(lastClientY);
-                  }
-                }
-              }
-              autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
-            }
-
-            function enterSortMode() {
-              if (finished || isSorting) return;
-              isSorting = true;
-              closeCatActionMenu();
-              li.classList.remove('is-pressing');
-
-              initialRect = li.getBoundingClientRect();
-              placeholder = document.createElement('li');
-              placeholder.className = 'category-placeholder';
-              placeholder.dataset.catId = cat.id;
-              placeholder.style.height = initialRect.height + 'px';
-              categoryListEl.insertBefore(placeholder, li);
-
-              li.style.position = 'fixed';
-              li.style.top = initialRect.top + 'px';
-              li.style.left = initialRect.left + 'px';
-              li.style.width = initialRect.width + 'px';
-              li.style.height = initialRect.height + 'px';
-              li.style.margin = '0';
-              li.style.zIndex = '95';
-              li.style.transition = 'background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease, scale 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.25)';
-              li.classList.add('is-sorting');
-              document.body.classList.add('is-dragging-cat');
-
-              updateSortPosition(lastClientY);
-              autoScrollRaf = window.requestAnimationFrame(runAutoScroll);
-            }
-
-            const holdTimer = window.setTimeout(enterSortMode, 200);
-
-            function onPointerMove(moveEv) {
-              lastClientY = moveEv.clientY;
-              const dy = Math.abs(moveEv.clientY - startY);
-              if (!isSorting && dy > 6 && Date.now() - downTime >= 110) {
-                window.clearTimeout(holdTimer);
-                enterSortMode();
-                return;
-              }
-              if (!isSorting) return;
-              updateSortPosition(moveEv.clientY);
-            }
-
-            function onPointerEnd(endEv) {
-              if (finished) return;
-              finished = true;
-              window.clearTimeout(holdTimer);
-              if (autoScrollRaf) {
-                window.cancelAnimationFrame(autoScrollRaf);
-              }
-              window.removeEventListener('pointermove', onPointerMove);
-              window.removeEventListener('pointerup', onPointerEnd);
-              window.removeEventListener('pointercancel', onPointerEnd);
-              li.classList.remove('is-pressing');
-
-              if (isSorting && placeholder && initialRect) {
-                const targetRect = placeholder.getBoundingClientRect();
-                const settleDy = targetRect.top - initialRect.top;
-                li.classList.add('is-settling');
-                li.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), scale 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease';
-                li.style.transform = 'translate3d(0, ' + settleDy + 'px, 0)';
-                li.style.scale = '1';
-
-                let settled = false;
-                function finishSettle() {
-                  if (settled) return;
-                  settled = true;
-                  if (activeDropFinish === finishSettle) {
-                    activeDropFinish = null;
-                  }
-                  if (placeholder && placeholder.parentNode === categoryListEl) {
-                    categoryListEl.insertBefore(li, placeholder);
-                    categoryListEl.removeChild(placeholder);
-                  }
-                  li.classList.remove('is-sorting', 'is-settling');
-                  li.style.position = '';
-                  li.style.top = '';
-                  li.style.left = '';
-                  li.style.width = '';
-                  li.style.height = '';
-                  li.style.margin = '';
-                  li.style.zIndex = '';
-                  li.style.transition = '';
-                  li.style.transform = '';
-                  li.style.scale = '';
-
-                  Array.prototype.slice.call(categoryListEl.children).forEach(function (el) {
-                    el.style.transition = '';
-                    el.style.transform = '';
-                  });
-
-                  document.body.classList.remove('is-dragging-cat');
-                  syncCategoriesFromDOM();
-                  renderTasks();
-                }
-
-                activeDropFinish = finishSettle;
-                li.addEventListener('transitionend', function onTe(ev) {
-                  if (ev.target === li && ev.propertyName === 'transform') {
-                    li.removeEventListener('transitionend', onTe);
-                    finishSettle();
-                  }
-                });
-                window.setTimeout(finishSettle, 230);
-              } else if (endEv.type === 'pointerup' && Math.abs(endEv.clientY - startY) <= 8) {
-                toggleCatActionMenu(cat, dotsBtn);
-              }
-            }
-
-            window.addEventListener('pointermove', onPointerMove);
-            window.addEventListener('pointerup', onPointerEnd);
-            window.addEventListener('pointercancel', onPointerEnd);
-          });
+          bindCategoryDotsSortAndMenu(dotsBtn, li, cat, categoryListEl, stripCategoriesEl);
 
           const swatchLabel = document.createElement('label');
           swatchLabel.className = 'color-swatch-wrap';
@@ -2997,6 +3216,7 @@
             syncMeta.categoriesUpdatedAt = Date.now();
             saveCategories();
             saveSyncMeta();
+            renderMobileCatBarChips();
             renderActiveCatBadge();
             renderTasks();
             renderCalendar();
@@ -3011,9 +3231,102 @@
           li.appendChild(dotsBtn);
           li.appendChild(swatchLabel);
           li.appendChild(nameSpan);
-
           categoryListEl.appendChild(li);
+
+          // 2. 手机端「待办类型」小框内的可修改行（改颜色 + 直接修改名称 + 三点删除与排序）
+          const mLi = document.createElement('li');
+          mLi.className = 'category-item';
+          mLi.dataset.catId = cat.id;
+
+          const mDotsBtn = document.createElement('button');
+          mDotsBtn.type = 'button';
+          mDotsBtn.className = 'cat-dots-btn';
+          mDotsBtn.title = '点击删除 / 长按拖动排序';
+          mDotsBtn.setAttribute('aria-label', '操作或排序：' + cat.name);
+          mDotsBtn.innerHTML = '<svg class="cat-dots-icon" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><circle cx="6" cy="2.5" r="1.3"></circle><circle cx="6" cy="7" r="1.3"></circle><circle cx="6" cy="11.5" r="1.3"></circle></svg>';
+          bindCategoryDotsSortAndMenu(mDotsBtn, mLi, cat, mobileCatModalList, mobileCatListWrap);
+
+          const mSwatchLabel = document.createElement('label');
+          mSwatchLabel.className = 'color-swatch-wrap';
+          mSwatchLabel.style.backgroundColor = cat.color;
+          mSwatchLabel.title = '点击修改颜色';
+          mSwatchLabel.addEventListener('click', function (e) {
+            e.stopPropagation();
+          });
+
+          const mColorInput = document.createElement('input');
+          mColorInput.type = 'color';
+          mColorInput.className = 'color-swatch-input';
+          mColorInput.value = cat.color;
+          mColorInput.setAttribute('aria-label', '修改' + cat.name + '颜色');
+          mColorInput.addEventListener('input', function () {
+            cat.color = mColorInput.value;
+            mSwatchLabel.style.backgroundColor = cat.color;
+            swatchLabel.style.backgroundColor = cat.color;
+            colorInput.value = cat.color;
+            syncMeta.categoriesUpdatedAt = Date.now();
+            saveCategories();
+            saveSyncMeta();
+            renderMobileCatBarChips();
+            renderActiveCatBadge();
+            renderTasks();
+            renderCalendar();
+            scheduleCloudPush();
+          });
+          mSwatchLabel.appendChild(mColorInput);
+
+          const mNameInput = document.createElement('input');
+          mNameInput.type = 'text';
+          mNameInput.className = 'mob-cat-name-input';
+          mNameInput.value = cat.name;
+          mNameInput.maxLength = 12;
+          mNameInput.setAttribute('aria-label', '修改类型名称：' + cat.name);
+
+          function commitMobileCategoryRename() {
+            const nextName = mNameInput.value.trim();
+            if (!nextName) {
+              mNameInput.value = cat.name;
+              return;
+            }
+            if (nextName === cat.name) return;
+            const duplicate = categories.some(function (c) {
+              return c.id !== cat.id && c.name === nextName;
+            });
+            if (duplicate) {
+              mobCatErrorMsg.textContent = '名称「' + nextName + '」已存在';
+              mobCatErrorMsg.hidden = false;
+              mNameInput.value = cat.name;
+              return;
+            }
+            mobCatErrorMsg.hidden = true;
+            cat.name = nextName;
+            nameSpan.textContent = nextName;
+            syncMeta.categoriesUpdatedAt = Date.now();
+            saveCategories();
+            saveSyncMeta();
+            renderMobileCatBarChips();
+            renderActiveCatBadge();
+            renderTasks();
+            renderCalendar();
+            scheduleCloudPush();
+          }
+
+          mNameInput.addEventListener('blur', commitMobileCategoryRename);
+          mNameInput.addEventListener('keydown', function (e) {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              mNameInput.blur();
+            }
+          });
+
+          mLi.appendChild(mDotsBtn);
+          mLi.appendChild(mSwatchLabel);
+          mLi.appendChild(mNameInput);
+          mobileCatModalList.appendChild(mLi);
         });
+
+        renderMobileCatBarChips();
       }
 
       function renderActiveCatBadge() {
@@ -3255,7 +3568,6 @@
         calGrid.innerHTML = '';
 
         const firstDayOfMonth = new Date(calYear, calMonth, 1);
-        // Monday-first index: Mon=0 ... Sun=6
         const leadingBlanks = (firstDayOfMonth.getDay() + 6) % 7;
         const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
         const todayKey = getTodayKey();
@@ -3474,6 +3786,9 @@
         if (e.key === 'Escape') {
           if (!catActionMenu.hidden) {
             closeCatActionMenu();
+          } else if (!mobileCatModalOverlay.hidden) {
+            e.preventDefault();
+            closeMobileCatModal();
           } else if (!syncModalOverlay.hidden) {
             e.preventDefault();
             closeSyncModal();
@@ -3487,9 +3802,12 @@
       if (stripCategoriesEl) {
         stripCategoriesEl.addEventListener('scroll', closeCatActionMenu, { passive: true });
       }
+      if (mobileCatListWrap) {
+        mobileCatListWrap.addEventListener('scroll', closeCatActionMenu, { passive: true });
+      }
       window.addEventListener('resize', closeCatActionMenu);
 
-      // Custom Category Creation Events
+      // Desktop Custom Category Creation Events
       toggleCustomCatBtn.addEventListener('click', function () {
         const willShow = customCatForm.hidden;
         customCatForm.hidden = !willShow;
@@ -3510,24 +3828,24 @@
         catErrorMsg.hidden = true;
       });
 
-      function submitCustomCategory() {
-        const name = newCatNameInput.value.trim();
+      function createNewCategoryCommon(rawName, colorVal, errorEl, inputEl, onAdded) {
+        const name = rawName.trim();
         if (!name) {
-          catErrorMsg.textContent = '请输入类型名称';
-          catErrorMsg.hidden = false;
-          newCatNameInput.focus();
+          errorEl.textContent = '请输入类型名称';
+          errorEl.hidden = false;
+          inputEl.focus();
           return;
         }
         if (categories.some(function (c) { return c.name === name; })) {
-          catErrorMsg.textContent = '该名称已存在';
-          catErrorMsg.hidden = false;
-          newCatNameInput.focus();
+          errorEl.textContent = '该名称已存在';
+          errorEl.hidden = false;
+          inputEl.focus();
           return;
         }
         const newCat = {
           id: 'cat_' + createId(),
           name: name,
-          color: newCatColorInput.value,
+          color: colorVal,
           builtin: false
         };
         categories.push(newCat);
@@ -3535,12 +3853,18 @@
         syncMeta.categoriesUpdatedAt = Date.now();
         saveSyncMeta();
         saveCategories();
-        customCatForm.hidden = true;
-        catErrorMsg.hidden = true;
-        newCatNameInput.value = '';
+        errorEl.hidden = true;
+        inputEl.value = '';
         renderCategories();
         renderActiveCatBadge();
         scheduleCloudPush();
+        if (onAdded) onAdded();
+      }
+
+      function submitCustomCategory() {
+        createNewCategoryCommon(newCatNameInput.value, newCatColorInput.value, catErrorMsg, newCatNameInput, function () {
+          customCatForm.hidden = true;
+        });
       }
 
       saveCustomCatBtn.addEventListener('click', submitCustomCategory);
@@ -3550,6 +3874,29 @@
         if (e.key === 'Enter') {
           e.preventDefault();
           submitCustomCategory();
+        }
+      });
+
+      // Mobile Popup Custom Category Creation Events
+      mobNewCatColorInput.addEventListener('input', function () {
+        mobNewCatSwatchWrap.style.backgroundColor = mobNewCatColorInput.value;
+      });
+
+      function submitMobileNewCategory() {
+        createNewCategoryCommon(mobNewCatNameInput.value, mobNewCatColorInput.value, mobCatErrorMsg, mobNewCatNameInput, function () {
+          if (mobileCatListWrap) {
+            mobileCatListWrap.scrollTop = mobileCatListWrap.scrollHeight;
+          }
+        });
+      }
+
+      mobSaveNewCatBtn.addEventListener('click', submitMobileNewCategory);
+
+      mobNewCatNameInput.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitMobileNewCategory();
         }
       });
 
@@ -3564,6 +3911,7 @@
       function readFormIntoConfigObj() {
         return {
           mode: syncModeSelect.value,
+          gistApiBase: gistApiBaseInput.value.trim(),
           gistToken: gistTokenInput.value.trim(),
           gistId: gistIdInput.value.trim(),
           restUrl: restUrlInput.value.trim(),
@@ -3577,8 +3925,9 @@
       }
 
       function validateSyncForm(cfg) {
-        if (cfg.mode === 'gist' && !cfg.gistToken) {
-          return '请输入 GitHub Personal Access Token（需勾选 gist 权限）。';
+        if (cfg.mode === 'gist') {
+          if (!cfg.gistApiBase) return '请输入 GitHub Gists API 地址。';
+          if (!cfg.gistToken) return '请输入 GitHub Personal Access Token（需勾选 gist 权限）。';
         }
         if (cfg.mode === 'rest' && !cfg.restUrl) {
           return '请输入 REST API JSON 接口完整 URL。';
@@ -3594,6 +3943,7 @@
       function openSyncModal(triggerBtn) {
         lastSyncTrigger = triggerBtn || openSyncModalBtn;
         syncModeSelect.value = syncConfig.mode || 'none';
+        gistApiBaseInput.value = syncConfig.gistApiBase || '';
         gistTokenInput.value = syncConfig.gistToken || '';
         gistIdInput.value = syncConfig.gistId || '';
         restUrlInput.value = syncConfig.restUrl || '';
@@ -3666,7 +4016,6 @@
         pullAndMergeCloud(true);
       });
 
-      // 切回页面可见状态时（例如手机锁屏唤醒或跨设备切换后），自动拉取云端最新变更
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible' && isCloudConfigured(syncConfig)) {
           pullAndMergeCloud(false);
