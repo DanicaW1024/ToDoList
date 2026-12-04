@@ -14,6 +14,14 @@ html {
   background: rgb(var(--bg-rgb));
 }
 
+html,
+body {
+  /* 手机端禁用「下拉回弹 / 下拉刷新」：
+     页面不会被整体拖动、也不会触发浏览器刷新手势，
+     固定在视口上的背景图层（theme.css 的 body::before）就始终不动。 */
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   padding: 0;

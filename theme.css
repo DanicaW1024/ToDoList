@@ -36,8 +36,12 @@
    * 想让文字清楚又想要氛围感，推荐 0.15 ~ 0.4。 */
   --bg-image-opacity: 0.75;
 
-  /* 背景图模糊：0px = 不模糊；6px ~ 16px 比较耐看。 */
-  --bg-image-blur: 0px;
+  /* 背景图模糊：默认 none = 不模糊。
+   * 想要磨砂感，把下面两行一起改成：
+   *   --bg-image-filter: blur(10px);
+   *   --bg-image-overflow: 20px;   （模糊会吃掉四周边缘，用它补边） */
+  --bg-image-filter: none;
+  --bg-image-overflow: 0px;
 
   /* 背景图铺法：cover = 铺满并裁掉多余部分（推荐）
    *            contain = 完整显示，四周留底色
@@ -160,20 +164,37 @@
 
 /* =====================================================================
  * 背景图层：自动读取上面的 ① 组变量，不需要改动这里
+ *
+ * 手机端「下拉背景突然放大」的三个原因，这里逐一堵掉了：
+ *   1) 高度写成 100lvh（最大视口），不随地址栏收放而重算
+ *      → background-size: cover 不会再重新缩放图片；
+ *   2) 不用 opacity，改用同色半透明"洗"一层
+ *      → 不留整体透明合成层，避免手机把该层拉伸；
+ *   3) 配合 style.css 里的 overscroll-behavior: none
+ *      → 不触发下拉回弹 / 下拉刷新。
+ * 图层本身没有任何 transform / filter（默认），是最"老实"的一层。
  * ===================================================================== */
 body::before {
   content: "";
   position: fixed;
+  top: calc(-1 * var(--bg-image-overflow));
+  left: calc(-1 * var(--bg-image-overflow));
+  width: calc(100% + 2 * var(--bg-image-overflow));
+  height: calc(100vh + 2 * var(--bg-image-overflow));
+  height: calc(100lvh + 2 * var(--bg-image-overflow));
   z-index: -1;
   pointer-events: none;
-  background-image: var(--bg-image);
+  /* 第一层是与底色同色的半透明"洗"，用它代替 opacity 控制图片浓淡 */
+  background-image:
+    linear-gradient(
+      rgba(var(--bg-rgb), calc(1 - var(--bg-image-opacity))),
+      rgba(var(--bg-rgb), calc(1 - var(--bg-image-opacity)))
+    ),
+    var(--bg-image);
   background-size: var(--bg-image-size);
   background-position: var(--bg-image-position);
   background-repeat: var(--bg-image-repeat);
-  opacity: var(--bg-image-opacity);
-  filter: blur(var(--bg-image-blur));
-  /* 往外扩一圈，避免开启模糊时四周露底 */
-  inset: calc(-1 * var(--bg-image-blur) - 2px);
+  filter: var(--bg-image-filter);
 }
 
 /* =====================================================================
@@ -182,7 +203,8 @@ body::before {
  *
  *   --bg-image: url("bg.jpg");
  *   --bg-image-opacity: 0.55;
- *   --bg-image-blur: 10px;
+ *   --bg-image-filter: blur(10px);
+ *   --bg-image-overflow: 20px;
  *   --alpha-canvas: 0.68;
  *   --alpha-sidebar: 0.74;
  *   --alpha-surface: 0.9;
