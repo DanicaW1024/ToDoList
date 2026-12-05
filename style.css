@@ -936,6 +936,157 @@ body.is-dragging-cat * {
   display: none;
 }
 
+/* ================= 时间选择：24 小时制滚轮（iOS 风格） ================= */
+.time-field-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  background: rgb(var(--field-rgb));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease;
+}
+
+.time-field-btn:hover,
+.time-field-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+.time-field-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.time-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.time-field-btn.is-empty .time-value {
+  font-weight: 400;
+  color: rgb(var(--ink-faint-rgb));
+}
+
+.time-caret {
+  font-size: 11px;
+  line-height: 1;
+  color: rgb(var(--muted-rgb));
+  transition: transform 0.16s ease;
+}
+
+.time-field-btn[aria-expanded="true"] .time-caret {
+  transform: rotate(180deg);
+}
+
+.time-wheel-panel {
+  margin-top: 8px;
+  padding: 10px 12px 12px;
+  background: rgb(var(--deep-rgb));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.time-wheel-panel[hidden] {
+  display: none;
+}
+
+.time-wheel {
+  --wheel-item-h: 34px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* 中间那条高亮带：放在两个滚轮前面，滚轮会覆盖在它上面 */
+.wheel-highlight {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: var(--wheel-item-h);
+  border-radius: var(--radius-sm);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  pointer-events: none;
+}
+
+.wheel {
+  position: relative;
+  width: 68px;
+  height: calc(var(--wheel-item-h) * 5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%);
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 上下各留 2 格，第 i 项居中时正好 scrollTop = i * 行高 */
+.wheel-inner {
+  padding-block: calc(var(--wheel-item-h) * 2);
+}
+
+.wheel-item {
+  height: var(--wheel-item-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--muted-rgb));
+  scroll-snap-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color 0.12s ease;
+}
+
+.wheel-item.is-center {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.wheel-colon {
+  position: relative;
+  z-index: 2;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  padding-bottom: 3px;
+}
+
+.time-wheel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .sync-status-banner {
   margin: 0;
   padding: 8px 10px;
@@ -1081,7 +1232,7 @@ body.is-dragging-cat * {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 4px;
+  padding: 7px 4px;
   border-bottom: 1px solid rgb(var(--border-faint-rgb));
   background: transparent;
   transition: background-color 0.12s ease;
@@ -1191,6 +1342,21 @@ body.is-dragging-cat * {
   transition: color 0.12s ease;
 }
 
+/* 时间小标签（放在待办类型前面） */
+.item-time-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+  flex-shrink: 0;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
 .item-detail-line {
   font-size: 12px;
   color: var(--muted);
@@ -1225,27 +1391,92 @@ body.is-dragging-cat * {
   opacity: 0.45;
 }
 
-.delete-btn {
-  font: inherit;
-  font-size: 12px;
-  color: rgb(var(--ink-faint-rgb));
-  background: transparent;
-  border: none;
-  border-radius: 5px;
-  padding: 3px 7px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: color 0.12s ease, background-color 0.12s ease;
+.item-row.is-done .item-time-tag {
+  color: rgb(var(--done-rgb));
+  background: rgba(var(--done-rgb), 0.14);
 }
 
-.delete-btn:hover {
+/* 待办行右侧：竖排两点 → 修改 / 删除 菜单 */
+.item-menu-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 26px;
+  height: 24px;
+  /* 往右挪一点，贴近列表右边缘 */
+  margin-right: -8px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgb(var(--muted-rgb));
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.item-menu-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.item-menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.item-menu-btn[aria-expanded="true"] {
+  background: var(--surface-active);
+  color: var(--accent);
+}
+
+.item-menu-dot {
+  display: block;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 两点弹出的浮动菜单 */
+.item-action-btn {
+  width: 100%;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.item-action-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.item-action-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.item-action-btn.is-danger {
   color: var(--danger);
+}
+
+.item-action-btn.is-danger:hover {
   background: var(--danger-soft);
 }
 
-.delete-btn:focus-visible {
-  outline: 2px solid var(--danger);
-  outline-offset: 1px;
+.item-action-btn.is-danger:focus-visible {
+  outline-color: var(--danger);
 }
 
 .day-add-btn {
@@ -1659,8 +1890,8 @@ body.is-dragging-cat * {
   }
 
   .item-row {
-    padding: 14px 4px;
-    gap: 14px;
+    padding: 6px 4px;
+    gap: 12px;
   }
 
   .item-check-label {
@@ -1682,11 +1913,26 @@ body.is-dragging-cat * {
     font-size: 15px;
   }
 
-  .delete-btn {
-    min-height: 36px;
-    padding: 6px 12px;
-    font-size: 13px;
+  /* 手指点得中的两点按钮 */
+  .item-menu-btn {
+    width: 38px;
+    height: 38px;
+    gap: 3px;
     margin-left: 4px;
+    margin-right: -8px;
+  }
+
+  .item-menu-dot {
+    width: 2.5px;
+    height: 2.5px;
+  }
+
+  .wheel-item {
+    font-size: 19px;
+  }
+
+  .time-wheel {
+    --wheel-item-h: 36px;
   }
 
   .day-add-btn {

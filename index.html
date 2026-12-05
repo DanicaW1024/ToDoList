@@ -9,8 +9,8 @@
   <title>ToDoList</title>
   <!-- 外观（颜色 / 背景图 / 透明度）全部在 theme.css 里改 -->
 
-  <link rel="stylesheet" href="theme.css?v=2">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="theme.css?v=8">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body data-mobile-tab="stream">
   <div class="app-shell">
@@ -132,6 +132,12 @@
     <button type="button" id="catDeleteConfirmBtn" class="cat-action-delete" role="menuitem"></button>
   </div>
 
+  <!-- 待办右侧竖排两点 → 修改 / 删除 -->
+  <div id="itemActionMenu" class="cat-action-menu item-action-menu" role="menu" hidden>
+    <button type="button" id="itemEditBtn" class="item-action-btn" role="menuitem">修改</button>
+    <button type="button" id="itemDeleteBtn" class="item-action-btn is-danger" role="menuitem">删除</button>
+  </div>
+
   <!-- 手机端点击顶部「待办类型」横条弹出的小框（支持修改名称/颜色/排序/删除 与 填写新增） -->
   <div id="mobileCatModalOverlay" class="modal-overlay modal-overlay-cat" hidden>
     <div class="modal-dialog modal-dialog-compact" role="dialog" aria-modal="true" aria-labelledby="mobileCatModalTitle">
@@ -192,6 +198,27 @@
           <div class="modal-field">
             <label for="modalDateInput" class="modal-label">日期</label>
             <input type="date" id="modalDateInput" class="task-input">
+          </div>
+        </div>
+
+        <!-- 时间（24 小时制滚轮，可留空） -->
+        <div class="modal-field">
+          <span class="modal-label" id="timeFieldLabel">时间</span>
+          <button type="button" id="timeFieldBtn" class="time-field-btn" aria-expanded="false" aria-controls="timeWheelPanel" aria-labelledby="timeFieldLabel">
+            <span id="timeValueText" class="time-value">未设置</span>
+            <span class="time-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="timeWheelPanel" class="time-wheel-panel" hidden>
+            <div class="time-wheel" role="group" aria-label="选择时间（24 小时制）">
+              <div class="wheel-highlight" aria-hidden="true"></div>
+              <div class="wheel" id="hourWheel" role="listbox" aria-label="小时" tabindex="0"></div>
+              <span class="wheel-colon" aria-hidden="true">:</span>
+              <div class="wheel" id="minuteWheel" role="listbox" aria-label="分钟" tabindex="0"></div>
+            </div>
+            <div class="time-wheel-actions">
+              <button type="button" id="clearTimeBtn" class="btn-mini">清除时间</button>
+              <button type="button" id="doneTimeBtn" class="btn-mini btn-mini-primary">完成</button>
+            </div>
           </div>
         </div>
 
@@ -516,6 +543,21 @@
       const taskContentInput = document.getElementById('taskContentInput');
       const addTodoBtn = document.getElementById('addTodoBtn');
       const validationMsg = document.getElementById('validationMsg');
+      const composerLabel = document.getElementById('composerLabel');
+
+      // 时间滚轮（24 小时制）
+      const timeFieldBtn = document.getElementById('timeFieldBtn');
+      const timeValueText = document.getElementById('timeValueText');
+      const timeWheelPanel = document.getElementById('timeWheelPanel');
+      const hourWheel = document.getElementById('hourWheel');
+      const minuteWheel = document.getElementById('minuteWheel');
+      const clearTimeBtn = document.getElementById('clearTimeBtn');
+      const doneTimeBtn = document.getElementById('doneTimeBtn');
+
+      // 待办两点菜单
+      const itemActionMenu = document.getElementById('itemActionMenu');
+      const itemEditBtn = document.getElementById('itemEditBtn');
+      const itemDeleteBtn = document.getElementById('itemDeleteBtn');
 
       const daysStreamEl = document.getElementById('daysStream');
 
@@ -1655,6 +1697,13 @@
         textSpan.className = 'item-text';
         textSpan.textContent = displayTitle;
 
+        // 有时间就先显示时间小标签，再显示类型与标题
+        if (item.time) {
+          const timeTag = document.createElement('span');
+          timeTag.className = 'item-time-tag';
+          timeTag.textContent = item.time;
+          contentDiv.appendChild(timeTag);
+        }
         contentDiv.appendChild(catTag);
         contentDiv.appendChild(textSpan);
         bodyDiv.appendChild(contentDiv);
@@ -1676,18 +1725,46 @@
         label.appendChild(checkbox);
         label.appendChild(bodyDiv);
 
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'delete-btn';
-        delBtn.textContent = '删除';
-        delBtn.setAttribute('aria-label', '删除事项：' + displayTitle);
-        delBtn.addEventListener('click', function () {
-          deleteItem(dateKey, item.id);
+        // 右侧竖排两点：点开后可选择「修改」或「删除」
+        const menuBtn = document.createElement('button');
+        menuBtn.type = 'button';
+        menuBtn.className = 'item-menu-btn';
+        menuBtn.setAttribute('aria-label', '更多操作：' + displayTitle);
+        menuBtn.setAttribute('aria-haspopup', 'menu');
+        menuBtn.setAttribute('aria-expanded', 'false');
+        for (let d = 0; d < 2; d++) {
+          const dotEl = document.createElement('span');
+          dotEl.className = 'item-menu-dot';
+          dotEl.setAttribute('aria-hidden', 'true');
+          menuBtn.appendChild(dotEl);
+        }
+        menuBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleItemActionMenu(dateKey, item.id, menuBtn);
         });
 
         li.appendChild(label);
-        li.appendChild(delBtn);
+        li.appendChild(menuBtn);
         return li;
+      }
+
+      /* 展示排序：有时间的排在没时间的前面；都有时间时早的在前。
+       * 'HH:MM' 定长补零，字典序即时间序；时间相同 / 都没时间时保持原顺序（sort 稳定）。 */
+      function compareItemsForDisplay(a, b) {
+        const ta = normalizeTimeValue(a.time);
+        const tb = normalizeTimeValue(b.time);
+        if (ta && tb) {
+          return ta < tb ? -1 : (ta > tb ? 1 : 0);
+        }
+        if (ta) return -1;
+        if (tb) return 1;
+        return 0;
+      }
+
+      // 只在渲染时排序，storage 里的原始顺序不动，避免同步数据无谓变动
+      function sortItemsForDisplay(items) {
+        return items.slice().sort(compareItemsForDisplay);
       }
 
       function createDaySection(dateKey, isUpper, showEmptyHint) {
@@ -1703,7 +1780,7 @@
         headerDiv.appendChild(h2);
         section.appendChild(headerDiv);
 
-        const items = Array.isArray(memoryStore[dateKey]) ? memoryStore[dateKey] : [];
+        const items = sortItemsForDisplay(Array.isArray(memoryStore[dateKey]) ? memoryStore[dateKey] : []);
         if (items.length > 0) {
           const ul = document.createElement('ul');
           ul.className = 'item-list';
@@ -1774,6 +1851,8 @@
       }
 
       function renderTasks() {
+        // 列表重建后原来的两点按钮已不存在，先收掉菜单
+        closeItemActionMenu();
         const todayKey = getTodayKey();
         workspaceDateTitle.textContent = formatFullDateTitle(currentDate);
         jumpTodayBtn.hidden = currentDate === todayKey;
@@ -1893,25 +1972,205 @@
         }
       }
 
-      function openComposerModal(prefillDateKey, triggerEl) {
+      /* ===================================================================
+       * 时间滚轮（24 小时制，iOS 风格）
+       * - 两个滚轮：小时 00–23、分钟 00–59，用原生 scroll-snap 吸附
+       * - 滚轮内部上下各留 2 格内边距，因此「第 i 项居中」= scrollTop = i × 行高
+       * =================================================================== */
+      const WHEEL_ITEM_H_FALLBACK = 34;
+      let composerTime = '';     // 弹窗当前选择的时间 'HH:MM'，'' 表示未设置
+      let editingItemCtx = null; // { dateKey, id } —— 非空表示正在修改已有事项
+
+      // 行高以 CSS 变量 --wheel-item-h 为准（手机端会调大），这里动态读，避免两处不一致
+      function wheelItemHeight(wheelEl) {
+        const px = parseFloat(window.getComputedStyle(wheelEl).getPropertyValue('--wheel-item-h'));
+        return px > 0 ? px : WHEEL_ITEM_H_FALLBACK;
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function normalizeTimeValue(value) {
+        return (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) ? value : '';
+      }
+
+      function buildWheelItems(wheelEl, count) {
+        const inner = document.createElement('div');
+        inner.className = 'wheel-inner';
+        for (let i = 0; i < count; i++) {
+          const item = document.createElement('div');
+          item.className = 'wheel-item';
+          item.dataset.index = String(i);
+          item.textContent = pad2(i);
+          item.setAttribute('role', 'option');
+          inner.appendChild(item);
+        }
+        wheelEl.appendChild(inner);
+      }
+
+      function wheelIndexOf(wheelEl) {
+        const count = wheelEl.querySelectorAll('.wheel-item').length;
+        const idx = Math.round(wheelEl.scrollTop / wheelItemHeight(wheelEl));
+        return Math.max(0, Math.min(count - 1, idx));
+      }
+
+      function highlightWheelCenter(wheelEl, index) {
+        const prev = wheelEl.querySelector('.wheel-item.is-center');
+        if (prev) prev.classList.remove('is-center');
+        const cur = wheelEl.querySelector('.wheel-item[data-index="' + index + '"]');
+        if (cur) cur.classList.add('is-center');
+      }
+
+      function setWheelIndex(wheelEl, index) {
+        scrollWheelTo(wheelEl, index, false);
+      }
+
+      function scrollWheelTo(wheelEl, index, smooth) {
+        const count = wheelEl.querySelectorAll('.wheel-item').length;
+        const safe = Math.max(0, Math.min(count - 1, index));
+        const top = safe * wheelItemHeight(wheelEl);
+        if (smooth && typeof wheelEl.scrollTo === 'function') {
+          wheelEl.scrollTo({ top: top, behavior: 'smooth' });
+        } else {
+          wheelEl.scrollTop = top;
+        }
+        highlightWheelCenter(wheelEl, safe);
+      }
+
+      function renderTimeFieldText() {
+        if (composerTime) {
+          timeValueText.textContent = composerTime;
+          timeFieldBtn.classList.remove('is-empty');
+        } else {
+          timeValueText.textContent = '未设置';
+          timeFieldBtn.classList.add('is-empty');
+        }
+      }
+
+      function syncTimeFromWheels() {
+        const h = wheelIndexOf(hourWheel);
+        const m = wheelIndexOf(minuteWheel);
+        composerTime = pad2(h) + ':' + pad2(m);
+        renderTimeFieldText();
+        highlightWheelCenter(hourWheel, h);
+        highlightWheelCenter(minuteWheel, m);
+      }
+
+      let wheelRafId = 0;
+      function onWheelScroll() {
+        if (wheelRafId) return;
+        wheelRafId = window.requestAnimationFrame(function () {
+          wheelRafId = 0;
+          syncTimeFromWheels();
+        });
+      }
+
+      function openTimePanel() {
+        if (!timeWheelPanel.hidden) return;
+        timeWheelPanel.hidden = false;
+        timeFieldBtn.setAttribute('aria-expanded', 'true');
+        const parts = (composerTime || '09:00').split(':');
+        const hIdx = Number(parts[0]) || 0;
+        const mIdx = Number(parts[1]) || 0;
+        window.requestAnimationFrame(function () {
+          setWheelIndex(hourWheel, hIdx);
+          setWheelIndex(minuteWheel, mIdx);
+          // 关键：滚轮位置没变时不会触发 scroll 事件，这里主动把滚轮状态写回 composerTime，
+          // 否则「看着停在 09:00、值却是空的」，直接点保存会把时间丢掉。
+          syncTimeFromWheels();
+        });
+      }
+
+      function closeTimePanel() {
+        timeWheelPanel.hidden = true;
+        timeFieldBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      buildWheelItems(hourWheel, 24);
+      buildWheelItems(minuteWheel, 60);
+      hourWheel.addEventListener('scroll', onWheelScroll, { passive: true });
+      minuteWheel.addEventListener('scroll', onWheelScroll, { passive: true });
+
+      // 点某一项直接滚到它；聚焦后方向键也能微调（方便鼠标/键盘用户）
+      [hourWheel, minuteWheel].forEach(function (wheelEl) {
+        wheelEl.addEventListener('click', function (e) {
+          const item = e.target.closest ? e.target.closest('.wheel-item') : null;
+          if (!item) return;
+          scrollWheelTo(wheelEl, Number(item.dataset.index), true);
+        });
+        wheelEl.addEventListener('keydown', function (e) {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          scrollWheelTo(wheelEl, wheelIndexOf(wheelEl) + step, true);
+        });
+      });
+
+      timeFieldBtn.addEventListener('click', function () {
+        if (timeWheelPanel.hidden) {
+          openTimePanel();
+        } else {
+          closeTimePanel();
+        }
+      });
+
+      doneTimeBtn.addEventListener('click', function () {
+        syncTimeFromWheels();
+        closeTimePanel();
+      });
+
+      clearTimeBtn.addEventListener('click', function () {
+        composerTime = '';
+        renderTimeFieldText();
+        closeTimePanel();
+      });
+
+      function openComposerModal(prefillDateKey, triggerEl, editCtx) {
         const targetDateKey = (typeof prefillDateKey === 'string' && prefillDateKey)
           ? prefillDateKey
           : currentDate;
         lastComposerTrigger = triggerEl || openComposerBtn;
         clearValidation();
-        taskInput.value = '';
-        taskLocationInput.value = '';
-        taskContentInput.value = '';
-        modalDateInput.value = targetDateKey;
-        renderActiveCatBadge();
-        modalCategorySelect.value = getCategoryById(selectedCategoryId).id;
-        activeCatDot.style.backgroundColor = getCategoryById(modalCategorySelect.value).color;
+        closeTimePanel();
+        closeItemActionMenu();
+
+        editingItemCtx = (editCtx && editCtx.id) ? { dateKey: editCtx.dateKey, id: editCtx.id } : null;
+        const editing = editingItemCtx
+          ? getDayItems(editingItemCtx.dateKey).find(function (i) { return i.id === editingItemCtx.id; })
+          : null;
+        if (!editing) {
+          editingItemCtx = null;
+        }
+
+        taskInput.value = editing ? (editing.title || editing.text || '') : '';
+        taskLocationInput.value = editing ? (editing.location || '') : '';
+        taskContentInput.value = editing ? (editing.content || '') : '';
+        composerTime = editing ? normalizeTimeValue(editing.time) : '';
+        renderTimeFieldText();
+
+        modalDateInput.value = editing ? editingItemCtx.dateKey : targetDateKey;
+
+        if (editing) {
+          modalCategorySelect.value = getCategoryById(editing.categoryId).id;
+          activeCatDot.style.backgroundColor = getCategoryById(modalCategorySelect.value).color;
+        } else {
+          renderActiveCatBadge();
+          modalCategorySelect.value = getCategoryById(selectedCategoryId).id;
+          activeCatDot.style.backgroundColor = getCategoryById(modalCategorySelect.value).color;
+        }
+
+        composerLabel.textContent = editing ? '修改事项' : '新增事项';
+        addTodoBtn.textContent = editing ? '保存修改' : '添加待办';
+
         taskModalOverlay.hidden = false;
         taskInput.focus();
       }
 
       function closeComposerModal() {
         taskModalOverlay.hidden = true;
+        editingItemCtx = null;
+        closeTimePanel();
         clearValidation();
         if (lastComposerTrigger && document.body.contains(lastComposerTrigger)) {
           lastComposerTrigger.focus({ preventScroll: true });
@@ -1920,10 +2179,27 @@
         }
       }
 
-      function addItem() {
+      // 修改已有事项：同一天直接就地更新，换了日期就搬到新日期里
+      function applyItemEdit(ctx, targetDate, patch) {
+        const sourceItems = getDayItems(ctx.dateKey);
+        const idx = sourceItems.findIndex(function (i) { return i.id === ctx.id; });
+        if (idx < 0) return;
+        const updated = Object.assign({}, sourceItems[idx], patch, {
+          title: patch.text,
+          updatedAt: Date.now()
+        });
+        if (targetDate === ctx.dateKey) {
+          sourceItems[idx] = updated;
+        } else {
+          sourceItems.splice(idx, 1);
+          getDayItems(targetDate).push(updated);
+        }
+      }
+
+      function handleComposerSubmit() {
         const text = taskInput.value.trim();
         if (!text) {
-          showValidation('请输入事项内容后再添加。');
+          showValidation(editingItemCtx ? '请输入事项内容后再保存。' : '请输入事项内容后再添加。');
           return;
         }
         clearValidation();
@@ -1931,21 +2207,36 @@
         const targetDate = modalDateInput.value || currentDate;
         const locationVal = taskLocationInput.value.trim();
         const contentVal = taskContentInput.value.trim();
+        const timeVal = normalizeTimeValue(composerTime);
 
-        selectedCategoryId = chosenCatId;
-        const items = getDayItems(targetDate);
-        items.push({
-          id: createId(),
-          text: text,
-          title: text,
-          done: false,
-          categoryId: chosenCatId,
-          location: locationVal,
-          content: contentVal,
-          updatedAt: Date.now()
-        });
+        if (editingItemCtx) {
+          applyItemEdit(editingItemCtx, targetDate, {
+            text: text,
+            categoryId: chosenCatId,
+            location: locationVal,
+            content: contentVal,
+            time: timeVal
+          });
+        } else {
+          selectedCategoryId = chosenCatId;
+          const items = getDayItems(targetDate);
+          items.push({
+            id: createId(),
+            text: text,
+            title: text,
+            done: false,
+            categoryId: chosenCatId,
+            location: locationVal,
+            content: contentVal,
+            time: timeVal,
+            updatedAt: Date.now()
+          });
+        }
+
+        editingItemCtx = null;
         saveItems();
         taskModalOverlay.hidden = true;
+        closeTimePanel();
         renderCategories();
 
         const diff = daysBetweenKeys(currentDate, targetDate);
@@ -1986,6 +2277,63 @@
         scheduleCloudPush();
       }
 
+      /* ===================================================================
+       * 待办右侧两点 → 修改 / 删除 浮动菜单
+       * =================================================================== */
+      let itemMenuCtx = null;     // { dateKey, id }
+      let itemMenuAnchor = null;
+
+      function closeItemActionMenu() {
+        if (itemActionMenu.hidden) return;
+        itemActionMenu.hidden = true;
+        if (itemMenuAnchor) {
+          itemMenuAnchor.setAttribute('aria-expanded', 'false');
+        }
+        itemMenuCtx = null;
+        itemMenuAnchor = null;
+      }
+
+      function toggleItemActionMenu(dateKey, id, anchorBtn) {
+        if (!itemActionMenu.hidden && itemMenuCtx && itemMenuCtx.id === id) {
+          closeItemActionMenu();
+          return;
+        }
+        itemMenuCtx = { dateKey: dateKey, id: id };
+        if (itemMenuAnchor && itemMenuAnchor !== anchorBtn) {
+          itemMenuAnchor.setAttribute('aria-expanded', 'false');
+        }
+        itemMenuAnchor = anchorBtn;
+        itemActionMenu.hidden = false;
+        anchorBtn.setAttribute('aria-expanded', 'true');
+
+        // 右对齐到两点按钮下方，并保证不跑出视口
+        const rect = anchorBtn.getBoundingClientRect();
+        const menuRect = itemActionMenu.getBoundingClientRect();
+        let left = rect.right - menuRect.width;
+        left = Math.max(8, Math.min(left, window.innerWidth - menuRect.width - 8));
+        let top = rect.bottom + 4;
+        if (top + menuRect.height > window.innerHeight - 8) {
+          top = Math.max(8, window.innerHeight - menuRect.height - 8);
+        }
+        itemActionMenu.style.left = left + 'px';
+        itemActionMenu.style.top = top + 'px';
+        itemEditBtn.focus({ preventScroll: true });
+      }
+
+      itemEditBtn.addEventListener('click', function () {
+        const ctx = itemMenuCtx;
+        closeItemActionMenu();
+        if (!ctx) return;
+        openComposerModal(ctx.dateKey, null, ctx);
+      });
+
+      itemDeleteBtn.addEventListener('click', function () {
+        const ctx = itemMenuCtx;
+        closeItemActionMenu();
+        if (!ctx) return;
+        deleteItem(ctx.dateKey, ctx.id);
+      });
+
       // Category 3-Dots Delete Menu Events
       catDeleteConfirmBtn.addEventListener('click', function () {
         if (!activeMenuCatId || categories.length <= 1) return;
@@ -2007,11 +2355,16 @@
         if (!catActionMenu.hidden && !catActionMenu.contains(e.target) && !e.target.closest('.cat-dots-btn')) {
           closeCatActionMenu();
         }
+        if (!itemActionMenu.hidden && !itemActionMenu.contains(e.target) && !e.target.closest('.item-menu-btn')) {
+          closeItemActionMenu();
+        }
       });
 
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
-          if (!catActionMenu.hidden) {
+          if (!itemActionMenu.hidden) {
+            closeItemActionMenu();
+          } else if (!catActionMenu.hidden) {
             closeCatActionMenu();
           } else if (!mobileCatModalOverlay.hidden) {
             e.preventDefault();
@@ -2032,7 +2385,12 @@
       if (mobileCatListWrap) {
         mobileCatListWrap.addEventListener('scroll', closeCatActionMenu, { passive: true });
       }
-      window.addEventListener('resize', closeCatActionMenu);
+      // 任何位置一旦开始滚动，两点菜单就跟随其按钮一起收起
+      document.addEventListener('scroll', closeItemActionMenu, true);
+      window.addEventListener('resize', function () {
+        closeCatActionMenu();
+        closeItemActionMenu();
+      });
 
       // Desktop Custom Category Creation Events
       toggleCustomCatBtn.addEventListener('click', function () {
@@ -2268,7 +2626,7 @@
       });
 
       addTodoBtn.addEventListener('click', function () {
-        addItem();
+        handleComposerSubmit();
       });
 
       taskInput.addEventListener('input', function () {
@@ -2281,7 +2639,7 @@
         if (e.isComposing || e.keyCode === 229) return;
         if (e.key === 'Enter') {
           e.preventDefault();
-          addItem();
+          handleComposerSubmit();
         }
       }
 
@@ -2292,7 +2650,7 @@
         if (e.isComposing || e.keyCode === 229) return;
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
-          addItem();
+          handleComposerSubmit();
         }
       });
 
