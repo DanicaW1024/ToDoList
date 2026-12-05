@@ -1967,6 +1967,18 @@ body.is-dragging-cat * {
     font-size: 16px;
   }
 
+  /* 手机端日期框：iOS 的原生日期控件会按内容撑宽、文字居中，
+     这里去掉原生外观，让它和别的输入框一样宽、一样左对齐（点击仍会弹出系统日期选择器） */
+  .task-input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+
   /* 底部固定双标签导航栏（Bottom Tab Bar） */
   .mobile-tab-bar {
     position: fixed;
